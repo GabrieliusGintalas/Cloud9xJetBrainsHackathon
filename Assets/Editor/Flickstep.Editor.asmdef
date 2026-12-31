@@ -1,0 +1,1 @@
+{ "name": "Flickstep.Editor", "rootNamespace": "Flickstep.EditorTools", "references": ["Flickstep", "UnityEngine.UI", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Editor"], "includePlatforms": ["Editor"], "autoReferenced": true }

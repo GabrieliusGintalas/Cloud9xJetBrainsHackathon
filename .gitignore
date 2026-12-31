@@ -136,3 +136,10 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# macOS
+.DS_Store
+
+# Licensed art. The license forbids sharing the source files, so they stay out of this public repo.
+/[Aa]ssets/Synty/
+/[Aa]ssets/Synty.meta

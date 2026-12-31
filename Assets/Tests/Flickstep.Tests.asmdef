@@ -1,0 +1,1 @@
+{ "name": "Flickstep.Tests", "rootNamespace": "Flickstep.Tests", "references": ["Flickstep", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"], "overrideReferences": true, "precompiledReferences": ["nunit.framework.dll"], "defineConstraints": ["UNITY_INCLUDE_TESTS"], "autoReferenced": false }
