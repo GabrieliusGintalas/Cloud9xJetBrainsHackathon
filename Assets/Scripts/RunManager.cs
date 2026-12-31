@@ -9,18 +9,19 @@ namespace Flickstep
     {
         public enum RunState { Ready, Running, Finished }
 
-        /// <summary>Set before the scene loads to keep tests away from the real best run.</summary>
-        public static string SavePathOverride;
+        /// <summary>Raised for every shot. A null hitbox is a miss.</summary>
+        public event Action<Hitbox, ShotGrade> ShotLanded;
 
         public PlayerController player;
         public Ghost ghost;
         public GameAudio sounds;
+        public HitEffects effects;
         [Tooltip("Appears once the player stands on the last enemy's spot.")]
         public GameObject finishTarget;
 
         Enemy[] enemies = Array.Empty<Enemy>();
         int lastOrder;
-        int headHits, bodyHits;
+        int headHits, bodyHits, targetHits;
 
         public RunState State { get; private set; }
         public float RunTime { get; private set; }
@@ -30,11 +31,15 @@ namespace Flickstep
         public float? GapToGhost { get; private set; }
         public float HeadshotRate => headHits + bodyHits == 0 ? 0f : headHits / (float)(headHits + bodyHits);
 
-        static string SavePath => SavePathOverride ?? RunRecord.DefaultPath;
+        public int Shots { get; private set; }
+        public int Bullseyes { get; private set; }
+        public float BullseyeRate => targetHits == 0 ? 0f : Bullseyes / (float)targetHits;
+        /// <summary>While true, the restart key types a letter instead.</summary>
+        public bool IsEnteringName { get; set; }
 
         void Awake()
         {
-            Best = RunRecord.Load(SavePath);
+            Best = RunRecord.LoadBest();
             enemies = FindObjectsByType<Enemy>(FindObjectsSortMode.None);
             foreach (Enemy enemy in enemies)
             {
@@ -54,11 +59,14 @@ namespace Flickstep
         public void NotifyShot()
         {
             if (State == RunState.Ready) State = RunState.Running;
+            Shots++;
+            sounds.Shot();
         }
 
         /// <summary>A null hitbox is a miss.</summary>
-        public void NotifyHit(Hitbox box)
+        public void NotifyHit(Hitbox box, ShotGrade grade)
         {
+            ShotLanded?.Invoke(box, grade);
             if (box == null)
             {
                 sounds.Miss();
@@ -76,7 +84,10 @@ namespace Flickstep
                     break;
                 case HitKind.Target:
                     ghost.AddSample();
-                    sounds.Zip();
+                    bool bullseye = grade == ShotGrade.Perfect;
+                    targetHits++;
+                    if (bullseye) Bullseyes++;
+                    sounds.Zip(bullseye);
                     break;
                 case HitKind.Finish:
                     Finish();
@@ -87,6 +98,7 @@ namespace Flickstep
         public void NotifyLanded(Enemy spot)
         {
             ghost.AddSample();
+            effects.ClearParticles();
             // Going backwards brings back everything ahead, so nobody can get stuck.
             foreach (Enemy enemy in enemies)
                 if (enemy.order > spot.order) enemy.ReviveIfCleared();
@@ -105,14 +117,16 @@ namespace Flickstep
             GapToGhost = Best == null ? null : record.time - Best.time;
             if (Best != null && record.time >= Best.time) return;
             Best = record;
-            Best.Save(SavePath);
+            Best.SaveBest();
         }
 
         public void Restart()
         {
             State = RunState.Ready;
             RunTime = 0f;
-            headHits = bodyHits = 0;
+            headHits = bodyHits = targetHits = Shots = Bullseyes = 0;
+            IsEnteringName = false;
+            effects.ClearAll();
             GapToGhost = null;
             finishTarget.SetActive(false);
             sounds.ResetChain();

@@ -10,7 +10,9 @@ namespace Flickstep
     {
         enum State { Standing, TargetUp, Respawning, Cleared }
 
-        public const float HeadHeight = 1.6f;
+        /// <summary>Also the player's standing eye height.</summary>
+        public const float HeadHeight = 1.95f;
+        const float FlashTime = 0.07f;
 
         [Header("Route")]
         [Tooltip("Place in the route. Higher is closer to the finish.")]
@@ -26,7 +28,15 @@ namespace Flickstep
 
         [Header("Parts")]
         public GameTuning tuning;
+        [Tooltip("Turns to face the player.")]
         public GameObject figure;
+        public EnemyPose pose;
+        [Tooltip("The head collider. Follows the head bone.")]
+        public Transform head;
+        public Renderer[] skins;
+        public Material skinMaterial;
+        public Material flashMaterial;
+        public float targetRadius = 0.34f;
         [Tooltip("Turns to face the player. Holds the five target points.")]
         public Transform targetPivot;
         [Tooltip("In the same order as TargetPosition.")]
@@ -40,6 +50,7 @@ namespace Flickstep
         State state;
         float stateTime;
         int bodyHits;
+        float flashLeft;
 
         public bool IsStanding => state == State.Standing;
         public bool IsTargetUp => state == State.TargetUp;
@@ -59,15 +70,31 @@ namespace Flickstep
             if (state == State.Cleared) Stand();
         }
 
-        public void HitHead() => Drop();
-
-        public void HitBody()
+        public void HitHead(Vector3 point, Vector3 shotDirection)
         {
-            if (++bodyHits >= tuning.bodyShotsToDrop) Drop();
+            run.effects.Hit(point, shotDirection, true);
+            Drop(shotDirection);
+        }
+
+        public void HitBody(Vector3 point, Vector3 shotDirection)
+        {
+            run.effects.Hit(point, shotDirection, false);
+            if (++bodyHits >= tuning.bodyShotsToDrop)
+            {
+                Drop(shotDirection);
+                return;
+            }
+            pose.Flinch();
+            flashLeft = FlashTime;
+            SetSkin(flashMaterial);
         }
 
         /// <summary>The player shot the target and is on the way here.</summary>
-        public void Clear() => SetState(State.Cleared);
+        public void SmashTarget(Ray shot)
+        {
+            run.effects.SmashTarget(target, targetRadius * target.localScale.x, shot);
+            SetState(State.Cleared);
+        }
 
         /// <summary>Where the target sits when seen from <paramref name="eye"/>.</summary>
         public Vector3 GetTargetPoint(Vector3 eye, out float scale)
@@ -79,8 +106,7 @@ namespace Flickstep
 
             scale = Mathf.Clamp(toEnemy.magnitude / tuning.targetGrowDistance, 1f, tuning.targetMaxScale);
             Vector3 point = targetPoints[(int)targetPosition].localPosition;
-            // Spread outward from the head, or sideways from the chest.
-            Vector3 anchor = new Vector3(0f, Mathf.Min(point.y, HeadHeight), 0f);
+            Vector3 anchor = Vector3.up * HeadHeight;
             return targetPivot.TransformPoint(anchor + (point - anchor) * scale);
         }
 
@@ -93,6 +119,9 @@ namespace Flickstep
             {
                 case State.Standing:
                     if (strafeDistance > 0f) Strafe();
+                    FacePlayer();
+                    ShowInRange();
+                    if (flashLeft > 0f && (flashLeft -= Time.deltaTime) <= 0f) SetSkin(skinMaterial);
                     break;
                 case State.TargetUp:
                     if (stateTime >= tuning.targetLifetime) SetState(State.Respawning);
@@ -111,18 +140,43 @@ namespace Flickstep
             float travelled = run.RunTime * strafeSpeed + strafePhase * lap;
             float offset = Mathf.PingPong(travelled, strafeDistance * 2f) - strafeDistance;
             transform.position = home + transform.right * offset;
+            bool goingRight = Mathf.Repeat(travelled, lap) < lap * 0.5f;
+            pose.Velocity = run.State == RunManager.RunState.Running ? transform.right * (goingRight ? strafeSpeed : -strafeSpeed) : Vector3.zero;
         }
 
         void Stand()
         {
             bodyHits = 0;
+            flashLeft = 0f;
+            SetSkin(skinMaterial);
             transform.position = home;
             if (strafeDistance > 0f) Strafe();
             SetState(State.Standing);
+            FacePlayer();
+            ShowInRange();
         }
 
-        void Drop()
+        void ShowInRange()
         {
+            bool inRange = (run.player.EyePosition - transform.position).sqrMagnitude < tuning.enemyRange * tuning.enemyRange;
+            if (figure.activeSelf != inRange) figure.SetActive(inRange);
+        }
+
+        void FacePlayer()
+        {
+            Vector3 toPlayer = run.player.EyePosition - transform.position;
+            toPlayer.y = 0f;
+            if (toPlayer.sqrMagnitude > 0.01f) figure.transform.rotation = Quaternion.LookRotation(toPlayer);
+        }
+
+        void SetSkin(Material material)
+        {
+            foreach (Renderer skin in skins) skin.sharedMaterial = material;
+        }
+
+        void Drop(Vector3 shotDirection)
+        {
+            run.effects.Shatter(transform.position, shotDirection);
             SetState(State.TargetUp);
             PlaceTarget();
         }

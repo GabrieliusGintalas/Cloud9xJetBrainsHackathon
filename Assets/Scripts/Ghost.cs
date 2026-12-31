@@ -12,6 +12,7 @@ namespace Flickstep
 
         public RunManager run;
         public GameObject figure;
+        public TrailRenderer trail;
 
         RunRecord recording = new();
         float nextSampleTime;
@@ -23,6 +24,8 @@ namespace Flickstep
             nextSampleTime = 0f;
             playbackIndex = 0;
             figure.SetActive(false);
+            trail.emitting = false;
+            trail.Clear();
         }
 
         /// <summary>Called on zip start and landing too, so fast moves replay exactly.</summary>
@@ -62,7 +65,9 @@ namespace Flickstep
             Vector3 eye = Vector3.Lerp(from.eye, to.eye, t);
             transform.SetPositionAndRotation(eye + Vector3.down * Enemy.HeadHeight,
                 Quaternion.Euler(0f, Mathf.LerpAngle(from.yaw, to.yaw, t), 0f));
-            figure.SetActive((eye - run.player.EyePosition).sqrMagnitude > HideDistance * HideDistance);
+            bool visible = (eye - run.player.EyePosition).sqrMagnitude > HideDistance * HideDistance;
+            figure.SetActive(visible);
+            trail.emitting = visible;
         }
     }
 }

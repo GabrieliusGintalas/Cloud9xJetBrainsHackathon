@@ -12,7 +12,7 @@ namespace Flickstep
         [Range(0f, 1f)] public float volume = 0.5f;
 
         AudioSource pitched, plain;
-        AudioClip ping, thud, pop, miss, whoosh, roar;
+        AudioClip shot, ping, thud, chime, smash, miss, whoosh, roar;
         int chain;
 
         void Awake()
@@ -24,8 +24,24 @@ namespace Flickstep
             float Tone(float frequency, float t) => Mathf.Sin(2f * Mathf.PI * frequency * t);
 
             ping = Clip("Ping", 0.35f, t => (Tone(880f, t) + 0.4f * Tone(2217f, t)) * Mathf.Exp(-14f * t) * 0.5f);
+            float body = 0f;
+            shot = Clip("Shot", 0.3f, t =>
+            {
+                float crack = Noise();
+                body += (crack - body) * 0.25f;
+                return crack * Mathf.Exp(-90f * t) * 0.7f + body * Mathf.Exp(-22f * t) * 1.1f + Tone(120f - 160f * t, t) * Mathf.Exp(-26f * t) * 0.8f;
+            });
             thud = Clip("Thud", 0.18f, t => Tone(130f - 200f * t, t) * Mathf.Exp(-22f * t) * 0.9f);
-            pop = Clip("Pop", 0.12f, t => Tone(500f + 3000f * t, t) * Mathf.Exp(-30f * t) * 0.5f);
+            chime = Clip("Chime", 0.4f, t => (Tone(1318f, t) + Tone(t < 0.06f ? 1318f : 1976f, t)) * Mathf.Exp(-11f * t) * 0.3f);
+            float previous = 0f;
+            smash = Clip("Smash", 0.45f, t =>
+            {
+                float noise = Noise();
+                float hiss = noise - previous;
+                previous = noise;
+                float tinkle = Tone(3150f, t) * Mathf.Exp(-16f * t) + Tone(4230f, t) * Mathf.Exp(-11f * Mathf.Abs(t - 0.05f)) + Tone(5480f, t) * Mathf.Exp(-13f * Mathf.Abs(t - 0.1f));
+                return hiss * Mathf.Exp(-24f * t) * 0.7f + tinkle * Mathf.Exp(-6f * t) * 0.13f + Tone(210f, t) * Mathf.Exp(-34f * t) * 0.6f;
+            });
             miss = Clip("Miss", 0.08f, t => Noise() * Mathf.Exp(-60f * t) * 0.3f);
 
             float smooth = 0f;
@@ -64,13 +80,20 @@ namespace Flickstep
             plain.PlayOneShot(miss, volume);
         }
 
-        public void Zip()
+        public void Shot() => plain.PlayOneShot(shot, volume * 0.6f);
+
+        public void Zip(bool bullseye)
         {
-            plain.PlayOneShot(pop, volume);
+            plain.PlayOneShot(smash, volume);
+            if (bullseye) plain.PlayOneShot(chime, volume);
             plain.PlayOneShot(whoosh, volume);
         }
 
-        public void Finish() => plain.PlayOneShot(roar, volume);
+        public void Finish()
+        {
+            plain.PlayOneShot(smash, volume);
+            plain.PlayOneShot(roar, volume);
+        }
 
         AudioSource CreateSource()
         {

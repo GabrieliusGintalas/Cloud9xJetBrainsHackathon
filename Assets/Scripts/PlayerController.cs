@@ -12,6 +12,9 @@ namespace Flickstep
 
         public GameTuning tuning;
         public RunManager run;
+        public Weapon weapon;
+        [Tooltip("Streaks past the camera while zipping.")]
+        public ParticleSystem speedLines;
 
         Camera view;
         InputAction mouseLook, stickLook, shoot, restart;
@@ -21,7 +24,7 @@ namespace Flickstep
 
         Enemy zipSpot;
         Vector3 zipFrom, zipTo;
-        float zipElapsed;
+        float zipElapsed, zipDuration;
         float missDelayLeft;
 
         public Vector3 EyePosition => transform.position;
@@ -77,12 +80,15 @@ namespace Flickstep
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
                 SetCursorCaptured(false);
 
-            if (restart.WasPressedThisFrame())
+            if (restart.WasPressedThisFrame() && !run.IsEnteringName)
             {
                 NoteDevice(restart);
                 run.Restart();
                 return;
             }
+
+            // The finish screens own the mouse.
+            if (run.State == RunManager.RunState.Finished) return;
 
             ReadLook();
             UpdateZip();
@@ -110,22 +116,33 @@ namespace Flickstep
 
             // Strafers and targets moved this frame; make sure the ray sees where they are now.
             Physics.SyncTransforms();
+            var shot = new Ray(transform.position, transform.forward);
             Hitbox box = null;
-            if (Physics.Raycast(transform.position, transform.forward, out RaycastHit hit, ShotRange))
-                hit.collider.TryGetComponent(out box);
+            bool struck = Physics.Raycast(shot, out RaycastHit hit, ShotRange);
+            if (struck) hit.collider.TryGetComponent(out box);
+            weapon.Fire(struck ? hit.point : shot.GetPoint(ShotRange));
 
-            run.NotifyHit(box);
+            // Only the round things have a center worth aiming for.
+            float miss = box != null && box.kind != HitKind.Body ? GetMiss(shot, hit.collider) : 1f;
+            run.NotifyHit(box, GetGrade(miss));
             if (box == null)
             {
                 missDelayLeft = tuning.missDelay;
+                if (struck) run.effects.Impact(hit.point, hit.normal);
                 return;
             }
 
             switch (box.kind)
             {
-                case HitKind.Head: box.enemy.HitHead(); break;
-                case HitKind.Body: box.enemy.HitBody(); break;
-                case HitKind.Target: ZipTo(box.enemy); break;
+                case HitKind.Head: box.enemy.HitHead(hit.point, shot.direction); break;
+                case HitKind.Body: box.enemy.HitBody(hit.point, shot.direction); break;
+                case HitKind.Target:
+                    box.enemy.SmashTarget(shot);
+                    ZipTo(box.enemy, miss);
+                    break;
+                case HitKind.Finish:
+                    run.effects.SmashTarget(box.transform, box.GetComponent<SphereCollider>().radius, shot, true);
+                    break;
             }
         }
 
@@ -136,6 +153,9 @@ namespace Flickstep
             transform.position = startPosition;
             view.fieldOfView = tuning.fieldOfView;
             SetLook(startYaw, 0f);
+            speedLines.Clear();
+            weapon.Raise();
+            SetCursorCaptured(true);
         }
 
         void ReadLook()
@@ -160,13 +180,28 @@ namespace Flickstep
             SetLook(yaw + turn.x, pitch - turn.y);
         }
 
-        void ZipTo(Enemy enemy)
+        /// <summary>How far from the center of a round collider the shot passed: 0 is dead center, 1 is the edge.</summary>
+        public static float GetMiss(Ray shot, Collider round)
         {
-            enemy.Clear();
+            Bounds bounds = round.bounds;
+            return Mathf.Clamp01(Vector3.Cross(shot.direction, bounds.center - shot.origin).magnitude / bounds.extents.x);
+        }
+
+        public ShotGrade GetGrade(float miss) =>
+            miss <= tuning.bullseyeSize ? ShotGrade.Perfect : miss <= tuning.cleanSize ? ShotGrade.Clean : ShotGrade.Hit;
+
+        /// <summary>Full speed in the bullseye, then slower toward the edge of the target.</summary>
+        public float GetZipTime(float miss) =>
+            Mathf.Lerp(tuning.zipTime, tuning.slowZipTime, Mathf.InverseLerp(tuning.bullseyeSize, 1f, miss));
+
+        void ZipTo(Enemy enemy, float miss)
+        {
             zipSpot = enemy;
             zipFrom = transform.position;
             zipTo = enemy.transform.position + Vector3.up * Enemy.HeadHeight;
             zipElapsed = 0f;
+            zipDuration = GetZipTime(miss);
+            speedLines.Emit(miss <= tuning.bullseyeSize ? 60 : 20);
         }
 
         void UpdateZip()
@@ -175,7 +210,7 @@ namespace Flickstep
             if (!IsZipping) return;
 
             zipElapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(zipElapsed / tuning.zipTime);
+            float t = Mathf.Clamp01(zipElapsed / zipDuration);
             float eased = 1f - (1f - t) * (1f - t) * (1f - t);
             transform.position = Vector3.LerpUnclamped(zipFrom, zipTo, eased);
             if (tuning.fieldOfViewKick)
@@ -189,7 +224,7 @@ namespace Flickstep
 
         void NoteDevice(InputAction action) => UsingGamepad = action.activeControl?.device is Gamepad;
 
-        static void SetCursorCaptured(bool captured)
+        public static void SetCursorCaptured(bool captured)
         {
             Cursor.lockState = captured ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !captured;

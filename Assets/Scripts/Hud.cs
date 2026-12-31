@@ -6,76 +6,87 @@ namespace Flickstep
     /// <summary>Controls top left, time and best time top right, crosshair in the middle.</summary>
     public class Hud : MonoBehaviour
     {
-        const string MouseControls = "Mouse  Look\nLeft click  Shoot\nR  Restart";
-        const string GamepadControls = "Right stick  Look\nRight trigger  Shoot\nMenu  Restart";
+        const float HitMarkTime = 0.16f;
+        const float CalloutTime = 0.5f;
+        const float CalloutPopTime = 0.1f;
 
         public RunManager run;
         public PlayerController player;
-        public Text controls;
-        public Text time;
-        public Text bestTime;
-        public Graphic crosshair;
-        [Tooltip("One line on how to play, shown until the first shot.")]
-        public GameObject hint;
-        public GameObject finishPanel;
-        public Text finishText;
-        public Color crosshairReady = Color.black;
-        public Color crosshairDelayed = Color.gray;
 
-        int shownTime = -1, shownBest = -1;
-        bool? shownGamepad;
-        RunManager.RunState? shownState;
+        [Tooltip("Hidden once the run is finished.")]
+        public GameObject playing;
+        public GameObject mouseControls, gamepadControls;
+        public ClockText clock;
+        public Text bestTime;
+        [Tooltip("How to play, shown until the first shot.")]
+        public GameObject hint;
+
+        [Header("Crosshair")]
+        public CanvasGroup crosshair;
+        public CanvasGroup hitMark;
+        public Graphic[] hitMarkBars;
+        public Text callout;
+        [Tooltip("In the same order as ShotGrade.")]
+        public Color[] gradeColors;
+        public Color headshotColor = Color.red, bodyColor = Color.white;
+
+        float shownBest = -1f;
+        float hitMarkLeft, calloutLeft;
+
+        void OnEnable() => run.ShotLanded += OnShot;
+        void OnDisable() => run.ShotLanded -= OnShot;
+
+        void OnShot(Hitbox box, ShotGrade grade)
+        {
+            if (box == null) return;
+            if (box.kind is HitKind.Head or HitKind.Body)
+            {
+                hitMarkLeft = HitMarkTime;
+                foreach (Graphic bar in hitMarkBars) bar.color = box.kind == HitKind.Head ? headshotColor : bodyColor;
+            }
+            callout.text = grade switch
+            {
+                ShotGrade.Perfect => "PERFECT!",
+                ShotGrade.Clean => "CLEAN!",
+                _ => "HIT!"
+            };
+            callout.color = gradeColors[(int)grade];
+            calloutLeft = CalloutTime;
+        }
 
         void LateUpdate()
         {
-            // Text is only rebuilt when what it shows changes.
-            int centiseconds = ToCentiseconds(run.RunTime);
-            if (centiseconds != shownTime)
-            {
-                shownTime = centiseconds;
-                time.text = Format(centiseconds);
-            }
-
-            int best = ToCentiseconds(run.Best?.time ?? 0f);
+            clock.Show(run.RunTime);
+            float best = run.Best?.time ?? 0f;
             if (best != shownBest)
             {
                 shownBest = best;
-                bestTime.text = best > 0 ? "Best " + Format(best) : "Best --";
+                bestTime.text = best > 0f ? "BEST " + TimeFormat.Format(best) : "BEST --";
             }
 
-            if (player.UsingGamepad != shownGamepad)
-            {
-                shownGamepad = player.UsingGamepad;
-                controls.text = player.UsingGamepad ? GamepadControls : MouseControls;
-            }
+            SetActive(playing, run.State != RunManager.RunState.Finished);
+            SetActive(hint, run.State == RunManager.RunState.Ready);
+            SetActive(mouseControls, !player.UsingGamepad);
+            SetActive(gamepadControls, player.UsingGamepad);
 
-            if (run.State != shownState)
-            {
-                shownState = run.State;
-                bool finished = run.State == RunManager.RunState.Finished;
-                hint.SetActive(run.State == RunManager.RunState.Ready);
-                crosshair.transform.parent.gameObject.SetActive(!finished);
-                finishPanel.SetActive(finished);
-                if (finished) finishText.text = Summary();
-            }
+            crosshair.alpha = player.IsMissDelayed ? 0.35f : 1f;
+            hitMarkLeft -= Time.deltaTime;
+            float mark = Mathf.Clamp01(hitMarkLeft / HitMarkTime);
+            hitMark.alpha = mark;
+            hitMark.transform.localScale = Vector3.one * (1.5f - 0.5f * mark);
 
-            crosshair.color = player.IsMissDelayed ? crosshairDelayed : crosshairReady;
+            calloutLeft -= Time.deltaTime;
+            Color color = callout.color;
+            color.a = Mathf.Clamp01(calloutLeft / CalloutTime * 2f);
+            callout.color = color;
+            // Lands large and snaps down to size.
+            float pop = Mathf.Clamp01((CalloutTime - calloutLeft) / CalloutPopTime);
+            callout.transform.localScale = Vector3.one * Mathf.Lerp(1.5f, 1f, pop);
         }
 
-        string Summary()
+        static void SetActive(GameObject item, bool active)
         {
-            string title = run.GapToGhost is null or < 0f ? "NEW BEST" : "FINISH";
-            string gap = run.GapToGhost is { } seconds
-                ? $"{(seconds < 0f ? "-" : "+")}{Mathf.Abs(seconds):0.00} s to the ghost"
-                : "Your ghost is now the one to beat";
-            string again = player.UsingGamepad ? "Menu" : "R";
-            return $"<size=44>{title}</size>\n<size=130>{Format(ToCentiseconds(run.RunTime))}</size>\n" +
-                   $"Headshots {run.HeadshotRate * 100f:0}%\n{gap}\n\n<size=30>{again} to run again</size>";
+            if (item.activeSelf != active) item.SetActive(active);
         }
-
-        static int ToCentiseconds(float seconds) => Mathf.FloorToInt(seconds * 100f);
-
-        static string Format(int centiseconds) =>
-            $"{centiseconds / 6000}:{centiseconds / 100 % 60:00}.{centiseconds % 100:00}";
     }
 }

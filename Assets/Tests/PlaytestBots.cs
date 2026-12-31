@@ -1,0 +1,126 @@
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Flickstep.Tests
+{
+    /// <summary>
+    /// Simulated players with human limits: a reaction time, flicks that take longer the further and
+    /// smaller the target is (Fitts's law), and aim error that grows with the size of the flick.
+    /// They estimate whether the level can be finished and how long it takes. They cannot tell if it is fun.
+    /// </summary>
+    public class PlaytestBots
+    {
+        string saveFolder;
+
+        [SetUp]
+        public void SetUp()
+        {
+            saveFolder = Path.Combine(Application.temporaryCachePath, "flickstep-bots");
+            Directory.CreateDirectory(saveFolder);
+            SaveFile.FolderOverride = saveFolder;
+            Time.captureDeltaTime = 1f / 60f;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Time.captureDeltaTime = 0f;
+            SaveFile.FolderOverride = null;
+            Directory.Delete(saveFolder, true);
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator FirstTimerFinishesInUnderTwoMinutes() =>
+            Play("First-timer", reaction: 0.42f, flickBase: 0.14f, flickPerBit: 0.15f, steadyError: 0.26f, flickError: 0.035f, limit: 120f, shortcuts: false);
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator RegularPlayerFinishes() =>
+            Play("Regular", reaction: 0.28f, flickBase: 0.1f, flickPerBit: 0.11f, steadyError: 0.17f, flickError: 0.022f, limit: 90f, shortcuts: false);
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ProFinishesWithShortcuts() =>
+            Play("Pro", reaction: 0.18f, flickBase: 0.07f, flickPerBit: 0.075f, steadyError: 0.1f, flickError: 0.012f, limit: 60f, shortcuts: true);
+
+        static IEnumerator Play(string name, float reaction, float flickBase, float flickPerBit, float steadyError, float flickError, float limit, bool shortcuts)
+        {
+            const int runs = 4;
+            var times = new float[runs];
+            for (int seed = 0; seed < runs; seed++)
+            {
+                SceneManager.LoadScene("Flickstep");
+                yield return null;
+                Random.InitState(seed * 101 + 7);
+                var run = Object.FindAnyObjectByType<RunManager>();
+                PlayerController player = run.player;
+                var route = Object.FindObjectsByType<Enemy>(FindObjectsSortMode.None).OrderBy(e => e.order)
+                    .Where(e => shortcuts ? !(e.order is >= 150 and <= 200 or >= 250 and <= 290) : e.order % 10 == 0).ToArray();
+                int retries = 0;
+                float yaw = 0f, pitch = 0f;
+
+                foreach (Enemy enemy in route)
+                {
+                    while (!player.IsZipping)
+                    {
+                        while (!enemy.IsStanding) yield return null;
+                        while (enemy.IsStanding) yield return FlickAndShoot(() => enemy.head.position, 0.25f, () => enemy.IsStanding);
+                        while (enemy.IsTargetUp && !player.IsZipping)
+                            yield return FlickAndShoot(() => enemy.target.position, enemy.targetRadius * enemy.target.localScale.x * 0.6f, () => enemy.IsTargetUp);
+                        if (!player.IsZipping) retries++;
+                        Assert.Less(run.RunTime, 300f, $"{name} is stuck at {enemy.name}");
+                    }
+                    while (player.IsZipping) yield return null;
+                }
+                while (run.State == RunManager.RunState.Running)
+                    yield return FlickAndShoot(() => run.finishTarget.transform.position, 2.6f, () => run.State == RunManager.RunState.Running);
+
+                times[seed] = run.RunTime;
+                Debug.Log($"PLAYTEST {name} run {seed + 1}: {run.RunTime:0.0} s, {run.Shots} shots, " +
+                          $"{run.HeadshotRate * 100f:0}% headshots, {run.BullseyeRate * 100f:0}% bullseyes, {retries} targets timed out");
+
+                IEnumerator FlickAndShoot(System.Func<Vector3> aim, float radius, System.Func<bool> stillThere)
+                {
+                    yield return new WaitForSeconds(reaction * Random.Range(0.8f, 1.25f));
+                    if (!stillThere()) yield break;
+                    Vector2 goal = Angles(aim());
+                    float distance = Distance(goal);
+                    float width = 2f * Mathf.Atan(radius / Vector3.Distance(aim(), player.EyePosition)) * Mathf.Rad2Deg;
+                    float duration = flickBase + flickPerBit * Mathf.Log(distance / width + 1f, 2f);
+                    float error = Mathf.Min(steadyError + flickError * distance, steadyError * 4f);
+                    Vector2 miss = new Vector2(Gaussian(), Gaussian()) * error;
+
+                    float fromYaw = yaw, fromPitch = pitch;
+                    for (float t = 0f; t < duration; t += Time.deltaTime)
+                    {
+                        if (!stillThere()) yield break;
+                        // Keeps tracking a moving head, about as well as it can hold still.
+                        goal = Angles(aim());
+                        float eased = Mathf.SmoothStep(0f, 1f, t / duration);
+                        yaw = Mathf.LerpAngle(fromYaw, goal.x + miss.x, eased);
+                        pitch = Mathf.Lerp(fromPitch, goal.y + miss.y, eased);
+                        player.SetLook(yaw, pitch);
+                        yield return null;
+                    }
+                    while (player.IsMissDelayed) yield return null;
+                    if (stillThere()) player.Shoot();
+                }
+
+                Vector2 Angles(Vector3 point)
+                {
+                    Vector3 angles = Quaternion.LookRotation(point - player.EyePosition).eulerAngles;
+                    return new Vector2(angles.y, Mathf.DeltaAngle(0f, angles.x));
+                }
+
+                float Distance(Vector2 goal) => new Vector2(Mathf.DeltaAngle(yaw, goal.x), goal.y - pitch).magnitude;
+            }
+            Debug.Log($"PLAYTEST {name} average: {times.Average():0.0} s");
+            Assert.Less(times.Average(), limit);
+        }
+
+        static float Gaussian() => Mathf.Sqrt(-2f * Mathf.Log(1f - Random.value * 0.999f)) * Mathf.Cos(2f * Mathf.PI * Random.value);
+    }
+}

@@ -10,7 +10,7 @@ namespace Flickstep.EditorTools
     /// <summary>Checks that the next head and its target can be seen from every landing spot.</summary>
     public static class LevelValidator
     {
-        /// <summary>Long shots sit on orders ending in 5; the main route uses tens.</summary>
+        /// <summary>Long shots sit between the tens that make up the main route.</summary>
         static bool IsLongShot(Enemy enemy) => enemy.order % 10 != 0;
 
         [MenuItem("Flickstep/Validate Level")]
@@ -45,7 +45,7 @@ namespace Flickstep.EditorTools
                 if (from == enemies[^1] && !Hits(eyes[0], finish.transform.position, finish.transform))
                     problems.Add($"{name} cannot see the finish");
 
-                var visible = enemies.Where(e => e.order > order && eyes.Any(eye => Sees(eye, e, false)))
+                var visible = enemies.Where(e => e.order > order && Vector3.Distance(eyes[0], e.transform.position) < e.tuning.enemyRange && eyes.Any(eye => Sees(eye, e, false)))
                     .Select(e => $"{e.order} ({Vector3.Distance(eyes[0], EyeAt(e.transform.position)):0}m)");
                 report.AppendLine($"{name} sees {string.Join(", ", visible)}");
             }
@@ -53,11 +53,12 @@ namespace Flickstep.EditorTools
             IEnumerable<Enemy> RequiredNext(Enemy from)
             {
                 int order = from ? from.order : 0;
+                foreach (var (start, end) in LevelBuilder.Shortcuts)
+                    if (start == order) yield return enemies.First(e => e.order == end);
+                // From a long shot, only the shortcut itself has to be visible.
+                if (from && IsLongShot(from)) yield break;
                 Enemy next = enemies.FirstOrDefault(e => e.order > order && !IsLongShot(e));
-                if (next && !(from && from.order == 145)) yield return next;
-                Enemy shortcut = enemies.FirstOrDefault(e => e.order > order && IsLongShot(e));
-                // The shortcut is entered from the enemy just before it, then followed.
-                if (shortcut && from && (IsLongShot(from) || shortcut.order - order < 10 && order < 200)) yield return shortcut;
+                if (next) yield return next;
             }
         }
 
@@ -79,7 +80,7 @@ namespace Flickstep.EditorTools
             {
                 enemy.transform.position = spot;
                 Physics.SyncTransforms();
-                sees &= Hits(eye, EyeAt(spot), enemy.transform);
+                sees &= Hits(eye, enemy.head.position, enemy.transform);
                 if (!includeTarget) continue;
 
                 Vector3 point = enemy.GetTargetPoint(eye, out _);
