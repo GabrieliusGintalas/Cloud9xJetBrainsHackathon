@@ -118,7 +118,6 @@ namespace Flickstep.Tests
             Assert.IsTrue(enemies[0].IsTargetUp);
             Assert.AreEqual(1, run.Shots);
             Assert.AreEqual("HEADSHOT!", Object.FindAnyObjectByType<Hud>().callout.text);
-            Assert.IsTrue(Object.FindAnyObjectByType<Hud>().burst.IsPlaying);
             yield return null;
             yield return Capture("headshot");
             yield return new WaitForSeconds(0.12f);
@@ -152,7 +151,15 @@ namespace Flickstep.Tests
             float miss = PlayerController.GetMiss(new Ray(player.EyePosition, player.transform.forward), enemy.target.GetComponent<Collider>());
             Assert.AreEqual(0.9f, miss, 0.03f);
             player.Shoot();
-            Assert.IsTrue(player.IsZipping);
+            Assert.IsFalse(player.IsZipping, "A plain hit only cracks the target");
+            Assert.IsTrue(enemy.IsTargetUp && enemy.cracks.activeSelf);
+            Assert.AreEqual("CRACKED", Object.FindAnyObjectByType<Hud>().callout.text);
+            Assert.Greater(Vector3.Distance(edge, enemy.target.position), 0.8f, "It must need a new aim");
+            yield return new WaitForSeconds(0.1f);
+            yield return Capture("cracked");
+            AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * 0.9f));
+            player.Shoot();
+            Assert.IsTrue(player.IsZipping, "The second hit breaks it");
             Assert.AreEqual(0, run.Bullseyes);
             yield return null;
             Assert.AreEqual("HIT!", Object.FindAnyObjectByType<Hud>().callout.text);
@@ -178,6 +185,29 @@ namespace Flickstep.Tests
             player.SetLook(35f, 5f);
             yield return null;
             Assert.AreEqual(35f, player.transform.eulerAngles.y, 0.3f);
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyABullseyeBreaksATargetInOneShot()
+        {
+            foreach ((float offset, bool breaks) in new[] { (0f, true), (0.4f, false), (0.9f, false) })
+            {
+                run.Restart();
+                yield return null;
+                Enemy enemy = enemies.First(e => !e.IsShortcut), next = enemies.Where(e => !e.IsShortcut).ElementAt(1);
+                AimAt(Head(enemy));
+                player.Shoot();
+                yield return null;
+                AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * offset));
+                player.Shoot();
+                Assert.AreEqual(breaks, player.IsZipping, $"First hit, {offset} from the center");
+                Assert.IsTrue(next.IsStanding, "The next enemy always needs its own headshot");
+                if (breaks) continue;
+                yield return null;
+                AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * offset));
+                player.Shoot();
+                Assert.IsTrue(player.IsZipping, $"Second hit, {offset} from the center");
+            }
         }
 
         [UnityTest]

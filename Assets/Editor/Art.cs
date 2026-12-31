@@ -15,17 +15,15 @@ namespace Flickstep.EditorTools
         /// <summary>Puts the middle of the head at <see cref="Flickstep.Enemy.HeadHeight"/>.</summary>
         const float FigureScale = 1.18f;
 
-        // Blue, grays and black. Red belongs to the enemies and nothing else.
+        // Blue, grays and black. Red is for what the player shoots.
         public static readonly Color Cyan = Hex("00AEEF");
         public static readonly Color Red = Hex("FF2B2B");
-        /// <summary>Only for targets, because nothing in the sky or the level is yellow.</summary>
-        public static readonly Color TargetYellow = Hex("FFE100");
         public static readonly Color Ink = Hex("0A0F1A");
         public static readonly Color Paper = Hex("F2F6FA");
         public static readonly Color Muted = Hex("8FA3BA");
 
         public static Material Top, Slab, Wall, Prop, Trim, Glow, Screen, Cloud, StormCloud, Skyline;
-        public static Material Enemy, EnemyPassed, Flash, TargetInk, TargetPaper, TargetCyan, Ghost, Gun, GunLight, GunDark, Tracer, Banner, TargetShards, FinishShards;
+        public static Material Enemy, EnemyPassed, Flash, TargetInk, TargetWhite, TargetGray, TargetRed, TargetSide, Ghost, Gun, GunLight, GunDark, Tracer, Banner, TargetShards;
 
         public static void CreateMaterials()
         {
@@ -42,9 +40,11 @@ namespace Flickstep.EditorTools
             Glow = Unlit("Glow", Hex("D8F3FF") * 1.4f);
             Screen = Unlit("Screen", Hex("0B1626"));
             Flash = Unlit("Flash", Color.white * 1.6f);
-            TargetInk = Unlit("Target Ink", Ink);
-            TargetPaper = Unlit("Target Paper", TargetYellow * 1.6f);
-            TargetCyan = Unlit("Target Cyan", Cyan * 1.15f);
+            TargetInk = Unlit("Target Ink", Hex("050608"));
+            TargetWhite = Unlit("Target White", Hex("E9EDF1"));
+            TargetGray = Unlit("Target Gray", Hex("8E98A5"));
+            TargetRed = Lit("Target Red", Hex("F01818"), Hex("F01818") * 0.85f);
+            TargetSide = Lit("Target Side", Hex("A9B4C2"), Hex("66717F"));
             Tracer = Unlit("Tracer", Hex("BFEBFF") * 1.5f);
             Banner = Unlit("Banner", Cyan);
             Gun = Metal("Gun", Hex("232A35"));
@@ -57,19 +57,23 @@ namespace Flickstep.EditorTools
             BaseShaderGUI.SetupMaterialBlendMode(Ghost);
         }
 
-        /// <summary>The ring sizes and colors match the bullseyes in LevelBuilder.</summary>
-        public static void CreateShardMaterials(float bullseyeSize)
+        /// <summary>
+        /// Outside in. White is a HIT, gray is CLEAN and red is PERFECT, each with a black outline.
+        /// Every target and its broken pieces use these.
+        /// </summary>
+        public static (float size, Material material)[] TargetRings(GameTuning tuning) => new[]
         {
-            TargetShards = Shards("Target Shards", new Vector4(0.91f, 0.62f, 0.53f, bullseyeSize), Ink, TargetYellow * 1.6f, Ink, TargetYellow * 1.6f, Cyan * 1.15f);
-            FinishShards = Shards("Finish Shards", new Vector4(0.86f, 0.72f, 0.36f, 0f), TargetYellow * 1.6f, Ink, TargetYellow * 1.6f, Ink, Ink);
+            (1f, TargetInk), (0.93f, TargetWhite), (tuning.cleanSize + 0.05f, TargetInk),
+            (tuning.cleanSize, TargetGray), (tuning.bullseyeSize + 0.05f, TargetInk), (tuning.bullseyeSize, TargetRed)
+        };
 
-            static Material Shards(string name, Vector4 edges, params Color[] colors)
-            {
-                Material material = MaterialAsset(name, "Flickstep/Bullseye Shards");
-                material.SetVector("_Edges", edges);
-                for (int i = 0; i < colors.Length; i++) material.SetColor($"_Color{i}", colors[i]);
-                return material;
-            }
+        public static void CreateShardMaterial(GameTuning tuning)
+        {
+            var rings = TargetRings(tuning);
+            TargetShards = MaterialAsset("Target Shards", "Flickstep/Bullseye Shards");
+            TargetShards.SetVector("_Edges", new Vector4(rings[1].size, rings[2].size, rings[3].size, rings[4].size));
+            TargetShards.SetFloat("_Center", rings[5].size);
+            for (int i = 0; i < rings.Length; i++) TargetShards.SetColor($"_Color{i}", rings[i].material.GetColor("_BaseColor"));
         }
 
         static Material Lit(string name, Color color, Color emission = default)
@@ -141,16 +145,33 @@ namespace Flickstep.EditorTools
             return box;
         }
 
-        /// <summary>Flat discs stacked toward the viewer, who looks along local +Z.</summary>
+        /// <summary>
+        /// A solid target with raised steps, front at -Z. The red dome is centered on the parent, so it stays
+        /// where the player aims however far the target leans.
+        /// </summary>
         public static void Bullseye(Transform parent, float radius, params (float size, Material material)[] rings)
         {
-            for (int i = 0; i < rings.Length; i++)
+            // How far behind the front each color sits, in radii. Each has a black outline just behind it.
+            // The faces keep their exact color. The sides are shaded, which makes it look solid.
+            Disc("White outline", rings[0].size, 0.2f, 0.05f, rings[0].material);
+            Disc("White", rings[1].size, 0.18f, 0.02f, rings[1].material);
+            Disc("White side", 0.94f, 0.25f, 0.26f, TargetSide);
+            Disc("Back", 0.97f, 0.51f, 0.05f, TargetInk);
+            Disc("Gray outline", rings[2].size, 0.07f, 0.03f, rings[2].material);
+            Disc("Gray", rings[3].size, 0.05f, 0.02f, rings[3].material);
+            Disc("Gray side", rings[3].size, 0.1f, 0.1f, TargetSide);
+            Disc("Center outline", rings[4].size, 0.01f, 0.05f, rings[4].material);
+
+            float center = radius * 2f * rings[^1].size;
+            Shape("Center", PrimitiveType.Sphere, parent, Vector3.zero, new Vector3(center, center, center * 0.8f), rings[^1].material, false);
+            NoShadows(parent.gameObject);
+
+            void Disc(string name, float size, float face, float depth, Material material)
             {
-                float width = radius * 2f * rings[i].size;
-                GameObject disc = Shape($"Ring {i + 1}", PrimitiveType.Cylinder, parent, Vector3.back * (radius * 0.05f * i),
-                    new Vector3(width, radius * 0.015f, width), rings[i].material, false);
+                float width = radius * 2f * size;
+                GameObject disc = Shape(name, PrimitiveType.Cylinder, parent, Vector3.forward * (radius * (face + depth / 2f)),
+                    new Vector3(width, radius * depth / 2f, width), material, false);
                 disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                NoShadows(disc);
             }
         }
 

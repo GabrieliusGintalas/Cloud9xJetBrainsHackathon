@@ -50,7 +50,7 @@ namespace Flickstep.EditorTools
                 tuning = ScriptableObject.CreateInstance<GameTuning>();
                 AssetDatabase.CreateAsset(tuning, TuningPath);
             }
-            Art.CreateShardMaterials(tuning.bullseyeSize);
+            Art.CreateShardMaterial(tuning);
             enemyPrefab = CreateEnemyPrefab();
 
             world = new GameObject("World").transform;
@@ -245,9 +245,9 @@ namespace Flickstep.EditorTools
             }
 
             var finish = new GameObject("Finish Target");
-            finish.transform.position = new Vector3(22f, 38f, 305f);
+            finish.transform.position = new Vector3(22f, 38f, 304.7f);
             const float radius = 2.6f;
-            Art.Bullseye(finish.transform, radius, (1f, Art.TargetPaper), (0.86f, Art.TargetInk), (0.72f, Art.TargetPaper), (0.36f, Art.TargetInk));
+            Art.Bullseye(finish.transform, radius, Art.TargetRings(tuning));
             finish.AddComponent<SphereCollider>().radius = radius;
             finish.AddComponent<Hitbox>().kind = HitKind.Finish;
             return finish;
@@ -370,9 +370,27 @@ namespace Flickstep.EditorTools
             enemy.target = target.transform;
             enemy.targetVisual = new GameObject("Bullseye").transform;
             enemy.targetVisual.SetParent(target.transform, false);
-            Art.Bullseye(enemy.targetVisual, enemy.targetRadius,
-                (1f, Art.TargetInk), (0.91f, Art.TargetPaper), (0.62f, Art.TargetInk), (0.53f, Art.TargetPaper), (tuning.bullseyeSize, Art.TargetCyan));
+            Art.Bullseye(enemy.targetVisual, enemy.targetRadius, Art.TargetRings(tuning));
+            enemy.cracks = new GameObject("Cracks");
+            enemy.cracks.transform.SetParent(enemy.targetVisual, false);
+            foreach ((float angle, float length) in new[] { (12f, 0.9f), (75f, 0.55f), (128f, 0.92f), (196f, 0.7f), (247f, 0.9f), (318f, 0.55f) })
+            {
+                // The gray step stands out from the white one, so a crack that crosses both needs two parts.
+                Crack(angle, tuning.bullseyeSize, tuning.cleanSize, 0.05f);
+                if (length > tuning.cleanSize) Crack(angle, tuning.cleanSize, length, 0.18f);
+            }
+            Art.NoShadows(enemy.cracks);
+            enemy.cracks.SetActive(false);
             target.SetActive(false);
+
+            void Crack(float angle, float from, float to, float face)
+            {
+                Quaternion turn = Quaternion.Euler(0f, 0f, angle);
+                Vector3 middle = turn * Vector3.right * ((from + to) / 2f) + Vector3.forward * face;
+                Transform line = Art.Shape("Crack", PrimitiveType.Cube, enemy.cracks.transform, middle * enemy.targetRadius,
+                    new Vector3(to - from, 0.075f, 0.02f) * enemy.targetRadius, Art.TargetInk, false).transform;
+                line.localRotation = turn;
+            }
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/Enemy.prefab");
             Object.DestroyImmediate(root);
@@ -604,7 +622,6 @@ namespace Flickstep.EditorTools
             run.effects.shards = Art.Particles("Shards", run.transform, Art.Enemy, 1.6f, Art.CubeMesh);
             run.effects.sparks = Art.Particles("Sparks", run.transform, Art.Flash, 0.8f, Art.CubeMesh);
             run.effects.targetShards = Art.TargetShards;
-            run.effects.finishShards = Art.FinishShards;
             run.effects.smashes = new TargetSmash[3];
             for (int i = 0; i < run.effects.smashes.Length; i++)
             {

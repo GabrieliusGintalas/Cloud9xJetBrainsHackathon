@@ -27,11 +27,17 @@ namespace Flickstep
         [Min(1f)] public float targetGrowDistance = 14f;
         [Min(1f)] public float targetMaxScale = 2f;
         [Min(0.01f)] public float targetPopTime = 0.08f;
+        [Tooltip("How far targets sway from side to side, in degrees. Only for looks.")]
+        [Range(0f, 30f)] public float targetLean = 24f;
+
+        [Header("Accuracy")]
+        [Tooltip("A bullseye breaks a target in one shot. Any other hit only cracks it and knocks it to another spot, and the next hit breaks it, wherever it lands.")]
+        public bool onlyPerfectBreaks = true;
 
         [Header("Shot grades (share of the radius, for heads and targets)")]
         [Tooltip("Inside this is PERFECT. It is also the size of the colored bullseye, so rebuild the level after changing it.")]
         [Range(0.1f, 0.9f)] public float bullseyeSize = 0.18f;
-        [Tooltip("Inside this is CLEAN. Everything further out is HIT.")]
+        [Tooltip("Inside this is CLEAN. It is also the size of the gray part, so rebuild the level after changing it. Everything further out is HIT.")]
         [Range(0.1f, 1f)] public float cleanSize = 0.55f;
 
         [Header("Look")]

@@ -29,22 +29,31 @@ namespace Flickstep
         public Outline calloutOutline;
         [Tooltip("In the same order as ShotGrade.")]
         public Color[] gradeColors;
-        public Color headshotColor = Color.white;
-        [Tooltip("Goes off behind the headshot text.")]
-        public BurstGraphic burst;
+        public Color headshotColor = Color.white, crackedColor = Color.gray;
 
         float shownBest = -1f;
         RunRecord shownRival;
         float calloutTime = CalloutTime, calloutLeft, calloutTilt;
         bool isHeadshot;
 
-        void OnEnable() => run.ShotLanded += OnShot;
-        void OnDisable() => run.ShotLanded -= OnShot;
+        void OnEnable()
+        {
+            run.ShotLanded += OnShot;
+            run.TargetCracked += OnCracked;
+        }
+
+        void OnDisable()
+        {
+            run.ShotLanded -= OnShot;
+            run.TargetCracked -= OnCracked;
+        }
+
+        void OnCracked() => ShowCallout("CRACKED", crackedColor, false);
 
         void OnShot(Hitbox box, ShotGrade grade)
         {
             if (box == null) return;
-            callout.text = box.kind switch
+            string text = box.kind switch
             {
                 HitKind.Head => "HEADSHOT!",
                 HitKind.Body => "HIT!",
@@ -55,13 +64,18 @@ namespace Flickstep
                     _ => "HIT!"
                 }
             };
-            isHeadshot = box.kind == HitKind.Head;
-            callout.color = isHeadshot ? headshotColor : gradeColors[(int)grade];
+            bool head = box.kind == HitKind.Head;
+            ShowCallout(text, head ? headshotColor : gradeColors[(int)grade], head);
+        }
+
+        void ShowCallout(string text, Color color, bool headshot)
+        {
+            isHeadshot = headshot;
+            callout.text = text;
+            callout.color = color;
             calloutOutline.enabled = isHeadshot;
             calloutTime = calloutLeft = isHeadshot ? HeadshotTime : CalloutTime;
             calloutTilt = isHeadshot ? Random.Range(-7f, 7f) : 0f;
-            if (isHeadshot) burst.Play();
-            else burst.Stop();
         }
 
         void LateUpdate()

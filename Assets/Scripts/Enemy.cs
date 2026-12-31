@@ -54,12 +54,15 @@ namespace Flickstep
         public Transform target;
         [Tooltip("Scaled for the pop-in, so the collider is full size at once.")]
         public Transform targetVisual;
+        [Tooltip("Shown on the target after a hit that was not a bullseye.")]
+        public GameObject cracks;
 
         RunManager run;
         Vector3 home;
         State state;
         float stateTime;
         int bodyHits;
+        bool cracked;
         float flashLeft;
 
         public bool IsShortcut => exitOrder > 0;
@@ -123,6 +126,19 @@ namespace Flickstep
             SetSkin(flashMaterial);
         }
 
+        /// <summary>True if a shot this good only damages the target.</summary>
+        public bool OnlyCracks(ShotGrade grade) => tuning.onlyPerfectBreaks && grade != ShotGrade.Perfect && !cracked;
+
+        /// <summary>The target survives, but jumps to another spot, so clicking again right away does not help.</summary>
+        public void CrackTarget(Vector3 point, Vector3 shotDirection)
+        {
+            run.effects.Crack(point, shotDirection);
+            cracked = true;
+            cracks.SetActive(true);
+            stateTime = 0f;
+            PlaceTarget();
+        }
+
         /// <summary>The player shot the target and is on the way here.</summary>
         public void SmashTarget(Ray shot)
         {
@@ -131,7 +147,7 @@ namespace Flickstep
         }
 
         /// <summary>Where the target sits when seen from <paramref name="eye"/>.</summary>
-        public Vector3 GetTargetPoint(Vector3 eye, out float scale)
+        public Vector3 GetTargetPoint(Vector3 eye, bool afterCrack, out float scale)
         {
             Vector3 toEnemy = transform.position + Vector3.up * HeadHeight - eye;
             Vector3 flat = new Vector3(toEnemy.x, 0f, toEnemy.z);
@@ -139,10 +155,20 @@ namespace Flickstep
             if (flat.sqrMagnitude > 0.001f) targetPivot.rotation = Quaternion.LookRotation(flat);
 
             scale = Mathf.Clamp(toEnemy.magnitude / tuning.targetGrowDistance, 1f, tuning.targetMaxScale);
-            Vector3 point = targetPoints[(int)targetPosition].localPosition;
+            Vector3 point = targetPoints[(int)(afterCrack ? KnockedTo(targetPosition) : targetPosition)].localPosition;
             Vector3 anchor = Vector3.up * HeadHeight;
             return targetPivot.TransformPoint(anchor + (point - anchor) * scale);
         }
+
+        /// <summary>Always across the head, never right next to where it was.</summary>
+        static TargetPosition KnockedTo(TargetPosition from) => from switch
+        {
+            TargetPosition.Above => TargetPosition.RightOfChest,
+            TargetPosition.UpperRight => TargetPosition.LeftOfChest,
+            TargetPosition.UpperLeft => TargetPosition.RightOfChest,
+            TargetPosition.RightOfChest => TargetPosition.UpperLeft,
+            _ => TargetPosition.UpperRight
+        };
 
         void Update()
         {
@@ -201,6 +227,8 @@ namespace Flickstep
         void Drop(Vector3 shotDirection)
         {
             run.effects.Shatter(transform.position, shotDirection);
+            cracked = false;
+            cracks.SetActive(false);
             SetState(State.TargetUp);
             PlaceTarget();
         }
@@ -216,10 +244,13 @@ namespace Flickstep
         void PlaceTarget()
         {
             Vector3 eye = run.player.EyePosition;
-            target.position = GetTargetPoint(eye, out float scale);
+            target.position = GetTargetPoint(eye, cracked, out float scale);
             target.rotation = Quaternion.LookRotation(target.position - eye);
             target.localScale = Vector3.one * (scale * targetSize);
-            targetVisual.localScale = Vector3.one * Mathf.Clamp01(stateTime / tuning.targetPopTime);
+            float pop = Mathf.Clamp01(stateTime / tuning.targetPopTime);
+            targetVisual.localScale = Vector3.one * pop;
+            // Leaning and swaying shows that it is solid. Only the picture turns; what counts as a hit stays put.
+            targetVisual.localRotation = Quaternion.Euler(-tuning.targetLean * 0.6f, Mathf.Cos(stateTime * 2.5f) * tuning.targetLean + (1f - pop) * 120f, 0f);
         }
     }
 }

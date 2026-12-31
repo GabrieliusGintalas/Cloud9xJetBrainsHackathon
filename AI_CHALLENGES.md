@@ -31,7 +31,12 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 | 15 | Quicker zips, with a plain hit at 1x, clean at 1.25x and perfect at 2x speed. | Exactly those speeds, set in `GameTuning`. |
 | 16 | Race anyone's ghost from the leaderboard, and replay the best run while idle, framed like a camera with a red REC. | Both. Every shot is now recorded, so the replay carries out the real run on the real level. |
 | 17 | A slightly shorter level with better pathing, and a much brighter target, because far ones blended into the sky. | 24 enemies on the route instead of 34, a path that only moves forward in easier bends, closer shortcuts, and yellow targets. |
-| 18 | Targets that never time out, and a dark red HEADSHOT with an explosion that feels better than a basic hit. | Both, with a burst behind the text, more debris and a deep blast sound. |
+| 18 | Targets that never time out, and a dark red HEADSHOT with an explosion that feels better than a basic hit. | Both, with more debris and a deep blast sound. |
+| 19 | Drop the comic-style burst behind HEADSHOT but keep the color and text effect, and make targets bright white with a red bullseye instead of yellow. | Both. The white is brighter than the first version and has thinner dark rings, so far targets still stand out. |
+| 20 | A softer white, with gray inside, red in the middle and black outlines. | The colors now match the grades: white is HIT, gray is CLEAN and red is PERFECT. |
+| 21 | "spam hitting the target instead of being accurate is kind of like the better strategy", so make the bullseye a lot better. | Accuracy now decides how many shots you need. See challenge 14. |
+| 22 | "Bullseye should just make it so the target's 1 shot. Everything else should be 2 shot." I rejected the AI's idea that a perfect hit also opens the next target. | Red breaks a target in one shot, gray and white in two. Every enemy needs its own headshot again. |
+| 23 | "make the targets 3D instead of just like 2D sprites" | Thick stepped targets with a domed center that sway a little, and solid broken pieces. |
 
 ## Challenges and fixes
 
@@ -61,9 +66,9 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 
 | Simulated player | Main route | With shortcuts |
 | --- | --- | --- |
-| First-timer | 64 s | |
-| Regular | 43 s | 31 s |
-| Pro | 25 s | 19 s |
+| First-timer | 81 s | |
+| Regular | 51 s | 38 s |
+| Pro | 26 s | 20 s |
 
 A pro on the main route beats a regular who takes every shortcut, so aim still matters more than knowing the skips.
 
@@ -79,7 +84,7 @@ These are estimates from a model, not real people, and they cannot say whether t
 
 **Problem:** Hitting the edge of a target was as good as hitting the center.
 
-**Fix:** A bullseye zips twice as fast as an edge hit, with a clean hit in between. The timing, the pop-up word and the colored center of the target all use the same number, so what you see is what you get.
+**Fix:** A bullseye zips twice as fast as an edge hit, with a clean hit in between. This turned out not to be enough (see 14). The timing, the pop-up word and the colored center of the target all use the same number, so what you see is what you get.
 
 ### 6. A smash that starts at the bullet hole
 
@@ -130,6 +135,19 @@ These are estimates from a model, not real people, and they cannot say whether t
 **Fix:** The route was redrawn to always move forward, with an average turn of about 50 degrees. A small solver then tried thousands of wall positions and kept the ones that hid the most without covering anything the player needs to see. It got the level to zero accidental skips with 24 blockers. The shortcuts are closer and a little slower.
 
 **What the simulated players caught:** the fourth shortcut landed past the start of the fifth, so nobody could have taken all five. The simulated pro got stuck there, and the last shortcut was moved.
+
+### 14. Spamming beat aiming
+
+**Problem:** After more playtesting I noticed that clicking anywhere on the target was the better strategy. My seven saved runs agreed: a bullseye took 0.14 s longer to aim than an edge hit, and the next headshot came no sooner. A faster zip saves almost nothing, because players aim during the zip anyway.
+
+**Fix:** Accuracy now changes the number of shots, not just the speed. A bullseye breaks the target in one shot. Any other hit only cracks it and knocks it across the head, so it needs a new aim and a second shot. The AI's first version let a perfect hit open the next target too and let gray break it in one. I turned that down for this simpler rule.
+
+| Simulated player, same skill | Old rules | New rules |
+| --- | --- | --- |
+| Takes aim | 47.7 s | 49.7 s |
+| Spams | 40.3 s | 54.1 s |
+
+A test now fails if spamming ever becomes the faster strategy again.
 
 ## My notes
 

@@ -12,6 +12,7 @@ namespace Flickstep
 
         /// <summary>Raised for every shot. A null hitbox is a miss.</summary>
         public event Action<Hitbox, ShotGrade> ShotLanded;
+        public event System.Action TargetCracked;
         public event Action Restarted;
 
         public PlayerController player;
@@ -113,6 +114,13 @@ namespace Flickstep
             }
         }
 
+        /// <summary>A hit outside the bullseye that only damaged the target.</summary>
+        public void NotifyCrack()
+        {
+            TargetCracked?.Invoke();
+            sounds.Crack();
+        }
+
         public void NotifyLanded(Enemy spot)
         {
             ghost.AddSample();
@@ -137,19 +145,25 @@ namespace Flickstep
             }
             // During a zip, that is already the enemy after the one being zipped to.
             Enemy from = player.ZipSpot != null ? player.ZipSpot : here;
-            int order = from == null ? 0 : from.order;
-            if (order == lastOrder)
+            if (from != null && from.order == lastOrder)
             {
                 point = finishTarget.transform.position;
                 return true;
             }
-            int atLeast = from != null && from.IsShortcut ? from.exitOrder : order + 1;
-            Enemy next = null;
-            foreach (Enemy enemy in enemies)
-                if (!enemy.IsShortcut && enemy.order >= atLeast && (next == null || enemy.order < next.order)) next = enemy;
+            Enemy next = GetNext(from);
             if (next == null) return false;
             point = next.head.position;
             return true;
+        }
+
+        /// <summary>The enemy that follows on the main route, or null after the last one. Null as input means the start.</summary>
+        Enemy GetNext(Enemy from)
+        {
+            int atLeast = from == null ? 0 : from.IsShortcut ? from.exitOrder : from.order + 1;
+            Enemy next = null;
+            foreach (Enemy enemy in enemies)
+                if (!enemy.IsShortcut && enemy.order >= atLeast && (next == null || enemy.order < next.order)) next = enemy;
+            return next;
         }
 
         void Finish()

@@ -11,7 +11,7 @@ namespace Flickstep
         public ParticleSystem sparks;
         [Tooltip("Used in turn, so one smash can finish while the next one starts.")]
         public TargetSmash[] smashes;
-        public Material targetShards, finishShards;
+        public Material targetShards;
 
         int nextSmash;
 
@@ -28,6 +28,9 @@ namespace Flickstep
             Burst(shards, point, -shotDirection * 0.4f, 26, 8.5f, 0.15f, 0.5f);
         }
 
+        /// <summary>A few chips off a target that holds.</summary>
+        public void Crack(Vector3 point, Vector3 shotDirection) => Burst(sparks, point, -shotDirection, 12, 5f, 0.08f, 0.3f);
+
         /// <summary>The whole figure breaks into cubes.</summary>
         public void Shatter(Vector3 feet, Vector3 shotDirection)
         {
@@ -43,7 +46,7 @@ namespace Flickstep
         public void SmashTarget(Transform target, float radius, Ray shot, bool isFinish = false)
         {
             // The finish target hangs on a wall, so its pieces come back out instead of vanishing through it.
-            if (isFinish) smashes[nextSmash].Play(target, radius, shot, finishShards, -9f, -2f);
+            if (isFinish) smashes[nextSmash].Play(target, radius, shot, targetShards, -9f, -2f);
             else smashes[nextSmash].Play(target, radius, shot, targetShards, 5f, 13f);
             nextSmash = (nextSmash + 1) % smashes.Length;
         }
