@@ -26,8 +26,7 @@ namespace Flickstep
         [Tooltip("Beyond this distance, targets grow so they stay readable and still need a flick.")]
         [Min(1f)] public float targetGrowDistance = 14f;
         [Min(1f)] public float targetMaxScale = 2f;
-        [Min(0.01f)] public float targetPopTime = 0.08f;
-        [Tooltip("How far targets sway from side to side, in degrees. Only for looks.")]
+        [Tooltip("How far targets lean, in degrees, so their thickness shows. They hold still. Only for looks.")]
         [Range(0f, 30f)] public float targetLean = 24f;
 
         [Header("Accuracy")]

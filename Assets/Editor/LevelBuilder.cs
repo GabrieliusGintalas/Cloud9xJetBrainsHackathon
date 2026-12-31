@@ -167,7 +167,7 @@ namespace Flickstep.EditorTools
 
         static void BuildControlDeck()
         {
-            Platform("Deck", 36f, 3f, 173f, 42f, 46f);
+            Platform("Deck", 36f, 3f, 175.2f, 42f, 42.55f);
             Platform("Podium", 36f, 6f, 183f, 5f, 5f, 3f);
             Stander(140, 47f, 3f, 158f);
             Stander(150, 33f, 3f, 168f);

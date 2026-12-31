@@ -16,7 +16,6 @@ MonoBehaviour:
   bodyShotsToDrop: 2
   targetGrowDistance: 14
   targetMaxScale: 2
-  targetPopTime: 0.08
   mouseSensitivity: 0.08
   stickSpeed: 240
   fieldOfView: 68

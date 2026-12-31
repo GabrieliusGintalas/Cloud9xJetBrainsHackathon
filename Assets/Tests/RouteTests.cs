@@ -156,7 +156,13 @@ namespace Flickstep.Tests
             Assert.AreEqual("CRACKED", Object.FindAnyObjectByType<Hud>().callout.text);
             Assert.Greater(Vector3.Distance(edge, enemy.target.position), 0.8f, "It must need a new aim");
             yield return new WaitForSeconds(0.1f);
+            Quaternion pose = enemy.targetVisual.rotation;
+            Vector3 place = enemy.target.position, size = enemy.targetVisual.lossyScale;
             yield return Capture("cracked");
+            yield return new WaitForSeconds(0.3f);
+            Assert.Less(Quaternion.Angle(pose, enemy.targetVisual.rotation), 0.1f, "Targets hold still");
+            Assert.Less(Vector3.Distance(place, enemy.target.position), 0.001f);
+            Assert.Less(Vector3.Distance(size, enemy.targetVisual.lossyScale), 0.001f);
             AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * 0.9f));
             player.Shoot();
             Assert.IsTrue(player.IsZipping, "The second hit breaks it");

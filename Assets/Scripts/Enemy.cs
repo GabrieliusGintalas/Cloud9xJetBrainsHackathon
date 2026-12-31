@@ -247,10 +247,8 @@ namespace Flickstep
             target.position = GetTargetPoint(eye, cracked, out float scale);
             target.rotation = Quaternion.LookRotation(target.position - eye);
             target.localScale = Vector3.one * (scale * targetSize);
-            float pop = Mathf.Clamp01(stateTime / tuning.targetPopTime);
-            targetVisual.localScale = Vector3.one * pop;
-            // Leaning and swaying shows that it is solid. Only the picture turns; what counts as a hit stays put.
-            targetVisual.localRotation = Quaternion.Euler(-tuning.targetLean * 0.6f, Mathf.Cos(stateTime * 2.5f) * tuning.targetLean + (1f - pop) * 120f, 0f);
+            // A fixed lean shows that it is solid. Only the picture turns; what counts as a hit does not.
+            targetVisual.localRotation = Quaternion.Euler(-tuning.targetLean * 0.6f, tuning.targetLean, 0f);
         }
     }
 }
