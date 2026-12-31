@@ -12,8 +12,9 @@ namespace Flickstep
         public GameObject selection;
         public Color normalColor, highlightColor;
 
-        public void Show(int index, LeaderboardEntry entry, bool highlighted)
+        public void Show(int index, LeaderboardEntry entry, bool highlighted, bool selected)
         {
+            selection.SetActive(selected);
             button.interactable = entry != null;
             background.color = highlighted ? highlightColor : normalColor;
             rank.text = (index + 1).ToString();

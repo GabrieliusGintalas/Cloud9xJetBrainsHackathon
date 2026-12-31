@@ -12,7 +12,8 @@ namespace Flickstep
         [Range(0f, 1f)] public float volume = 0.5f;
 
         AudioSource pitched, plain;
-        AudioClip shot, ping, thud, chime, smash, miss, whoosh, roar, blast;
+        AudioClip shot, ping, thud, chime, smash, miss, whoosh, roar, blast, tick;
+        AudioClip[] fanfares;
         int chain;
 
         void Awake()
@@ -38,6 +39,24 @@ namespace Flickstep
                 rumble += (noise - rumble) * 0.12f;
                 return Tone(95f - 90f * t, t) * Mathf.Exp(-13f * t) * 0.9f + rumble * Mathf.Exp(-9f * t) * 1.5f + noise * Mathf.Exp(-70f * t) * 0.35f;
             });
+            tick = Clip("Tick", 0.04f, t => Tone(1500f, t) * Mathf.Exp(-120f * t) * 0.35f);
+            // One for each tier of Celebration, each longer and higher than the one before.
+            float[] notes = { 523f, 659f, 784f, 1047f, 1319f, 1568f };
+            fanfares = new AudioClip[4];
+            for (int tier = 1; tier < fanfares.Length; tier++)
+            {
+                int count = tier + 3 - (tier == 1 ? 1 : 0);
+                fanfares[tier] = Clip($"Fanfare {tier}", count * 0.09f + 1.1f, t =>
+                {
+                    float sum = 0f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float since = t - i * 0.09f;
+                        if (since > 0f) sum += (Tone(notes[i], since) + 0.35f * Tone(notes[i] * 2f, since) + 0.15f * Tone(notes[i] * 3f, since)) * Mathf.Exp(-3.2f * since);
+                    }
+                    return sum * 0.2f;
+                });
+            }
             thud = Clip("Thud", 0.18f, t => Tone(130f - 200f * t, t) * Mathf.Exp(-22f * t) * 0.9f);
             chime = Clip("Chime", 0.4f, t => (Tone(1318f, t) + Tone(t < 0.06f ? 1318f : 1976f, t)) * Mathf.Exp(-11f * t) * 0.3f);
             float previous = 0f;
@@ -101,6 +120,21 @@ namespace Flickstep
         {
             plain.PlayOneShot(smash, volume);
             plain.PlayOneShot(roar, volume);
+        }
+
+        /// <summary>One step of the rolling rank.</summary>
+        public void Tick(float progress)
+        {
+            pitched.pitch = Mathf.Lerp(0.8f, 1.6f, progress);
+            pitched.PlayOneShot(tick, volume);
+        }
+
+        /// <param name="tier">1 for the top ten, 2 for the top five, 3 for the best time.</param>
+        public void Celebrate(int tier)
+        {
+            plain.PlayOneShot(blast, volume);
+            plain.PlayOneShot(fanfares[tier], volume);
+            if (tier > 1) plain.PlayOneShot(roar, volume);
         }
 
         AudioSource CreateSource()

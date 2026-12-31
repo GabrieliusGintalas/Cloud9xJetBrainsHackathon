@@ -41,6 +41,7 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 | 25 | "the target should face the player and not the enemy that was just shot" | The AI had tilted targets to show their thickness, which made them look away from the player. They now face the player exactly, and beveled, shaded edges show the depth instead. |
 | 26 | "convert the 3D targets back to 2D. Honestly, the 2D are more clean and easier to recognize and see." | Back to flat rings and flat broken pieces. The cracks on a damaged target now stop before the red center, so the next shot is easy to aim. |
 | 27 | "remove the having to hit the target twice if we dont hit the bullseye" | Any hit breaks a target again. Accuracy decides how fast you zip. |
+| 28 | "make the leaderboard have a top 100 score", and an animation for the top 10, the top 5 and the highest score before the leaderboard. | A list that scrolls and opens at your own run. The rank rolls down from 100, then slams in blue, silver or gold with confetti and a fanfare. On the first try the confetti was simulated but never drawn, because it had no canvas renderer. A screenshot showed it, and a test now checks that it is drawn. |
 
 ## Challenges and fixes
 

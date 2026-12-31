@@ -22,8 +22,11 @@ A booth game has seconds to explain itself and a couple of minutes per player. F
 - **It draws a crowd by itself.** Leave it alone for 20 seconds and the best run plays back, framed like a camera recording. Touch anything to play.
 - **Never lost.** A small red arrow points to the next enemy when there is nothing to shoot in view.
 - **A chart of every run**: time across, progress up, one dot per target in the color of its grade.
-- **A leaderboard that shows how it was done.** Pick any saved run to lay it over your own and see where it was faster and which shortcuts it took.
+- **Big moments.** Make the top 10, the top 5 or the best time, and your rank rolls down from 100 and slams into place, with a bigger show for each.
+- **A top 100 leaderboard that shows how it was done.** Pick any saved run to lay it over your own and see where it was faster and which shortcuts it took.
 - **Mouse or controller**, including name entry.
+
+![A new high score](docs/celebration.jpg)
 
 ![A headshot](docs/headshot.jpg)
 

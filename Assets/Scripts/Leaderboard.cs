@@ -20,17 +20,24 @@ namespace Flickstep
     [Serializable]
     public class Leaderboard
     {
-        public const int Size = 10;
+        public const int Size = 100;
 
         public List<LeaderboardEntry> entries = new();
 
-        /// <summary>Returns the zero-based rank, or -1 if the time did not make the board.</summary>
-        public int Add(LeaderboardEntry entry)
+        /// <summary>The zero-based rank a time would get, or -1 if it would not make the board.</summary>
+        public int RankFor(float time)
         {
             // Ties go below, so the first player to set a time keeps the higher rank.
-            int rank = entries.FindIndex(other => entry.time < other.time);
+            int rank = entries.FindIndex(other => time < other.time);
             if (rank < 0) rank = entries.Count;
-            if (rank >= Size) return -1;
+            return rank < Size ? rank : -1;
+        }
+
+        /// <summary>Adds a run. Returns the zero-based rank, or -1 if the time did not make the board.</summary>
+        public int Add(LeaderboardEntry entry)
+        {
+            int rank = RankFor(entry.time);
+            if (rank < 0) return -1;
             entries.Insert(rank, entry);
             while (entries.Count > Size)
             {

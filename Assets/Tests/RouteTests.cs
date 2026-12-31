@@ -56,8 +56,7 @@ namespace Flickstep.Tests
             Assert.IsTrue(run.effects.smashes.Any(s => s.IsPlaying), "The finish target should break");
             yield return new WaitForSeconds(0.12f);
             yield return Capture("finish-smash");
-            yield return new WaitForSeconds(0.8f);
-            Assert.AreEqual(FinishScreen.Page.Result, screen.Current);
+            yield return WaitForResult(screen);
             Assert.IsTrue(run.IsEnteringName);
             screen.SaveScore();
             Assert.AreEqual(FinishScreen.Page.Result, screen.Current, "An empty name must not be saved");
@@ -245,7 +244,7 @@ namespace Flickstep.Tests
             player.Shoot();
             yield return PlayRoute(e => !enemies.Any(s => s.IsShortcut && e.order > s.order && e.order < s.exitOrder), 0.12f);
             var screen = Object.FindAnyObjectByType<FinishScreen>();
-            yield return new WaitForSeconds(0.9f);
+            yield return WaitForResult(screen);
             foreach (char letter in "rival") screen.OnTextInput(letter);
             screen.SaveScore();
             float time = run.RunTime;
@@ -301,6 +300,66 @@ namespace Flickstep.Tests
             }
         }
 
+        /// <summary>A run that makes the top ten is celebrated first.</summary>
+        static IEnumerator WaitForResult(FinishScreen screen)
+        {
+            for (float waited = 0f; screen.Current != FinishScreen.Page.Result && waited < 8f; waited += Time.deltaTime) yield return null;
+            Assert.AreEqual(FinishScreen.Page.Result, screen.Current);
+        }
+
+        [UnityTest]
+        public IEnumerator TopRunsAreCelebratedBeforeTheResult()
+        {
+            var screen = Object.FindAnyObjectByType<FinishScreen>();
+            foreach ((int faster, Celebration.Tier tier) in new[]
+            {
+                (0, Celebration.Tier.Best), (1, Celebration.Tier.TopFive), (4, Celebration.Tier.TopFive),
+                (5, Celebration.Tier.TopTen), (9, Celebration.Tier.TopTen), (10, Celebration.Tier.None), (56, Celebration.Tier.None)
+            })
+            {
+                var board = new Leaderboard();
+                for (int i = 0; i < 90; i++)
+                    board.Add(new LeaderboardEntry { name = $"P{i + 1}", id = "", time = i < faster ? 1f + i * 0.01f : 500f + i, shots = 60 });
+                board.Save();
+                run.Restart();
+                yield return null;
+                yield return PlayRoute(e => !e.IsShortcut);
+                for (float waited = 0f; screen.Current == FinishScreen.Page.Hidden && waited < 3f; waited += Time.deltaTime) yield return null;
+
+                bool celebrated = tier != Celebration.Tier.None;
+                Assert.AreEqual(celebrated ? FinishScreen.Page.Celebration : FinishScreen.Page.Result, screen.Current, $"Place {faster + 1}");
+                if (celebrated)
+                {
+                    Assert.AreEqual(tier, screen.celebration.Current);
+                    yield return new WaitForSeconds(0.35f);
+                    if (faster == 0) yield return Capture("celebrate-rolling");
+                    yield return new WaitForSeconds(0.45f);
+                    if (faster == 0) yield return Capture("celebrate-landing");
+                    yield return new WaitForSeconds(0.6f);
+                    Assert.AreEqual($"#{faster + 1}", screen.celebration.rank.text);
+                    Mesh paper = screen.celebration.confetti.canvasRenderer.GetMesh();
+                    Assert.IsTrue(paper != null && paper.vertexCount > 40, "Confetti must be drawn");
+                    yield return Capture($"celebrate-{faster + 1}");
+                    yield return WaitForResult(screen);
+                    Assert.IsFalse(screen.celebration.gameObject.activeSelf);
+                }
+                screen.OnTextInput('m');
+                screen.OnTextInput('e');
+                screen.SaveScore();
+                yield return null;
+                Assert.AreEqual(91, Leaderboard.Load().entries.Count);
+                LeaderboardRow own = screen.rows.Single(row => row.playerName.text == "ME");
+                Assert.AreEqual((faster + 1).ToString(), own.rank.text, "Your own run must be in view");
+                if (faster != 56) continue;
+                Assert.AreEqual("YOU VS P56", screen.compareTitle.text, "The next one to beat");
+                yield return Capture("leaderboard-57");
+                screen.scrollbar.value = 1f;
+                Assert.AreEqual("91", screen.rows[^1].rank.text);
+                screen.Select(0);
+                Assert.AreEqual("1", screen.rows[0].rank.text);
+            }
+        }
+
         [UnityTest]
         public IEnumerator LeaderboardComparesRuns()
         {
@@ -318,7 +377,7 @@ namespace Flickstep.Tests
             screen.Close();
 
             yield return PlayRoute(e => !e.IsShortcut, 0.35f);
-            yield return new WaitForSeconds(0.9f);
+            yield return WaitForResult(screen);
             foreach (char letter in "gabe") screen.OnTextInput(letter);
             screen.SaveScore();
             screen.Select(Leaderboard.Load().entries.FindIndex(e => e.name == "RISKY"));
@@ -385,13 +444,14 @@ namespace Flickstep.Tests
         }
 
         [Test]
-        public void LeaderboardKeepsTheTenFastest()
+        public void LeaderboardKeepsTheHundredFastest()
         {
             var board = new Leaderboard();
             for (int i = 0; i < Leaderboard.Size; i++) Assert.AreEqual(i, board.Add(new LeaderboardEntry { name = "A", time = 10 + i }));
-            Assert.AreEqual(-1, board.Add(new LeaderboardEntry { name = "SLOW", time = 99 }));
+            Assert.AreEqual(-1, board.Add(new LeaderboardEntry { name = "SLOW", time = 999 }));
             Assert.AreEqual(1, board.Add(new LeaderboardEntry { name = "TIE", time = 10 }));
             Assert.AreEqual(Leaderboard.Size, board.entries.Count);
+            Assert.AreEqual(100, Leaderboard.Size);
         }
 
         IEnumerator PlayRoute(System.Func<Enemy, bool> onRoute, float pause = 0f)

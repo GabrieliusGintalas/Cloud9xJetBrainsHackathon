@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Flickstep
 {
     /// <summary>
-    /// After a run: the result and name entry first, then the leaderboard.
+    /// After a run: a celebration if it made the top ten, the result and name entry, then the leaderboard.
     /// The leaderboard can also be opened before a run, to study how the others did it.
     /// </summary>
     public class FinishScreen : MonoBehaviour
@@ -17,11 +17,13 @@ namespace Flickstep
         const float ResultDelay = 0.7f;
         const string GamepadLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
-        public enum Page { Hidden, Result, Leaderboard }
+        public enum Page { Hidden, Celebration, Result, Leaderboard }
 
         public RunManager run;
         public PlayerController player;
         public InputSystemUIInputModule inputModule;
+
+        public Celebration celebration;
 
         [Header("Result")]
         public GameObject resultPage;
@@ -34,7 +36,9 @@ namespace Flickstep
         [Header("Leaderboard")]
         public GameObject leaderboardPage;
         public Text yourRun;
+        [Tooltip("A window on the list, which is longer than the page.")]
         public LeaderboardRow[] rows;
+        public Scrollbar scrollbar;
         public Text runAgainLabel;
         public Button runAgain;
         [Tooltip("Races the ghost of the selected run.")]
@@ -47,7 +51,8 @@ namespace Flickstep
         float finishedFor;
         bool justOpened;
         Leaderboard board = new();
-        int ownRank, selected;
+        int ownRank, selected, firstRow;
+        float scrollWait;
         RunRecord selectedRun;
         InputAction openLeaderboard;
 
@@ -64,8 +69,9 @@ namespace Flickstep
             for (int i = 0; i < rows.Length; i++)
             {
                 int index = i;
-                rows[i].button.onClick.AddListener(() => Select(index));
+                rows[i].button.onClick.AddListener(() => Select(firstRow + index));
             }
+            scrollbar.onValueChanged.AddListener(value => ScrollTo(Mathf.RoundToInt(value * MaxFirstRow)));
             openLeaderboard = new InputAction("Leaderboard", InputActionType.Button, "<Keyboard>/tab");
             openLeaderboard.AddBinding("<Gamepad>/select");
             Show(Page.Hidden);
@@ -89,8 +95,9 @@ namespace Flickstep
         {
             bool finished = run.State == RunManager.RunState.Finished;
             finishedFor = finished ? finishedFor + Time.deltaTime : 0f;
-            if (finished && Current == Page.Hidden && finishedFor >= ResultDelay) ShowResult();
-            else if (!finished && Current == Page.Result) Show(Page.Hidden);
+            if (finished && Current == Page.Hidden && finishedFor >= ResultDelay) Celebrate();
+            else if (finished && Current == Page.Celebration && !celebration.IsPlaying) ShowResult();
+            else if (!finished && Current is Page.Result or Page.Celebration) Show(Page.Hidden);
 
             if (run.State == RunManager.RunState.Ready && openLeaderboard.WasPressedThisFrame())
             {
@@ -99,7 +106,11 @@ namespace Flickstep
                 return;
             }
             // The Enter that saved the score must not start a race as well.
-            if (Current == Page.Leaderboard && !justOpened) ReadSelection();
+            if (Current == Page.Leaderboard && !justOpened)
+            {
+                ReadSelection();
+                ReadScroll();
+            }
             justOpened = false;
 
             if (Current == Page.Result)
@@ -167,7 +178,7 @@ namespace Flickstep
         {
             if (index < 0 || index >= board.entries.Count) return;
             selected = index;
-            for (int i = 0; i < rows.Length; i++) rows[i].selection.SetActive(i == selected);
+            ScrollTo(Mathf.Clamp(firstRow, selected - rows.Length + 1, selected));
 
             LeaderboardEntry entry = board.entries[index];
             selectedRun = RunRecord.LoadFor(entry);
@@ -191,6 +202,39 @@ namespace Flickstep
             if (keyboard?.upArrowKey.wasPressedThisFrame == true || gamepad?.dpad.up.wasPressedThisFrame == true) Select(selected - 1);
             if (keyboard?.downArrowKey.wasPressedThisFrame == true || gamepad?.dpad.down.wasPressedThisFrame == true) Select(selected + 1);
             if (keyboard?.enterKey.wasPressedThisFrame == true || gamepad?.buttonSouth.wasPressedThisFrame == true) RaceSelected();
+        }
+
+        int MaxFirstRow => Mathf.Max(0, board.entries.Count - rows.Length);
+
+        void ScrollTo(int first)
+        {
+            firstRow = Mathf.Clamp(first, 0, MaxFirstRow);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                int index = firstRow + i;
+                bool taken = index < board.entries.Count;
+                rows[i].Show(index, taken ? board.entries[index] : null, taken && index == ownRank, taken && index == selected);
+            }
+            scrollbar.gameObject.SetActive(MaxFirstRow > 0);
+            if (MaxFirstRow == 0) return;
+            scrollbar.size = rows.Length / (float)board.entries.Count;
+            scrollbar.SetValueWithoutNotify(firstRow / (float)MaxFirstRow);
+        }
+
+        void ReadScroll()
+        {
+            scrollWait -= Time.unscaledDeltaTime;
+            // Wheels and trackpads report very different amounts, so only the direction counts.
+            float wheel = Mouse.current?.scroll.ReadValue().y ?? 0f;
+            if (wheel != 0f && scrollWait <= 0f)
+            {
+                scrollWait = 0.03f;
+                ScrollTo(firstRow - (int)Mathf.Sign(wheel));
+            }
+            Keyboard keyboard = Keyboard.current;
+            Gamepad gamepad = Gamepad.current;
+            if (keyboard?.pageUpKey.wasPressedThisFrame == true || gamepad?.leftShoulder.wasPressedThisFrame == true) ScrollTo(firstRow - rows.Length);
+            if (keyboard?.pageDownKey.wasPressedThisFrame == true || gamepad?.rightShoulder.wasPressedThisFrame == true) ScrollTo(firstRow + rows.Length);
         }
 
         void ReadKeys()
@@ -226,6 +270,18 @@ namespace Flickstep
             typed = typed[..^1] + GamepadLetters[(index + step + count) % count];
         }
 
+        void Celebrate()
+        {
+            int rank = Leaderboard.Load().RankFor(run.RunTime);
+            if (Celebration.GetTier(rank) == Celebration.Tier.None)
+            {
+                ShowResult();
+                return;
+            }
+            Show(Page.Celebration);
+            celebration.Play(rank, run.RunTime);
+        }
+
         void ShowResult()
         {
             typed = "";
@@ -252,11 +308,9 @@ namespace Flickstep
         {
             ownRank = rank;
             bool hasOwn = run.State == RunManager.RunState.Finished;
-            yourRun.text = hasOwn ? $"YOUR TIME  {TimeFormat.Format(run.RunTime)}      SHOTS  {run.Shots}" : "HOW THE FASTEST RUNS WERE DONE";
-            for (int i = 0; i < rows.Length; i++)
-                rows[i].Show(i, i < board.entries.Count ? board.entries[i] : null, i == rank);
+            yourRun.text = hasOwn ? $"{(rank >= 0 ? $"YOU ARE #{rank + 1}      " : "")}{TimeFormat.Format(run.RunTime)}      {run.Shots} SHOTS" : "HOW THE FASTEST RUNS WERE DONE";
             runAgainLabel.text = (hasOwn ? "RUN AGAIN  " : "PLAY  ") + (player.UsingGamepad ? "[MENU]" : "[R]");
-            compareHelp.text = player.UsingGamepad ? "D-PAD  PICK A RUN" : "CLICK A RUN TO COMPARE";
+            compareHelp.text = player.UsingGamepad ? "D-PAD  PICK      LB / RB  SCROLL" : "CLICK A RUN TO COMPARE";
             justOpened = true;
             Show(Page.Leaderboard);
             PlayerController.SetCursorCaptured(false);
@@ -264,17 +318,22 @@ namespace Flickstep
             compareTitle.text = hasOwn ? "YOUR RUN" : "NO RUNS YET";
             compareChart.Show("YOU", run.Route);
             // The most useful run to look at first is the fastest one that is not your own.
+            // Further down, it is the next one to beat.
             selectedRun = null;
             race.interactable = false;
             raceLabel.text = "RACE";
-            Select(rank == 0 && board.entries.Count > 1 ? 1 : 0);
+            selected = rank >= rows.Length ? rank - 1 : rank == 0 && board.entries.Count > 1 ? 1 : 0;
+            // Your own run in the middle of the page.
+            ScrollTo(rank - rows.Length / 2);
+            Select(selected);
         }
 
         void Show(Page page)
         {
             Current = page;
-            run.IsEnteringName = page == Page.Result;
+            run.IsEnteringName = page is Page.Result or Page.Celebration;
             run.IsMenuOpen = page != Page.Hidden;
+            if (page != Page.Celebration) celebration.Stop();
             resultPage.SetActive(page == Page.Result);
             leaderboardPage.SetActive(page == Page.Leaderboard);
             // Otherwise a button clicked last time would still react to Enter.

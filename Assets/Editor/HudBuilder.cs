@@ -209,7 +209,9 @@ namespace Flickstep.EditorTools
             playerName.text = "NAME";
             time.text = "TIME";
             shots.text = "SHOTS";
-            screen.rows = new LeaderboardRow[Leaderboard.Size];
+            Label("Size", page, Top, new Vector2(0f, -56f), new Vector2(900f, 50f), 40, TextAnchor.MiddleRight, bold, Art.Muted).text = $"TOP {Leaderboard.Size}";
+            screen.scrollbar = ScrollBar(page, new Vector2(464f, top - 38f), new Vector2(12f, 594f));
+            screen.rows = new LeaderboardRow[10];
             for (int i = 0; i < screen.rows.Length; i++)
             {
                 GameObject item = Row(page, $"Row {i + 1}", top - 38f - i * 60f, 54f, 38, plain, Color.white, out Image background, out rank, out playerName, out time, out shots);
@@ -235,10 +237,70 @@ namespace Flickstep.EditorTools
             screen.runAgain = ButtonBox("Run Again", page, new Vector2(-250f, -852f), new Vector2(400f, 74f), Art.Cyan, Art.Ink, "RUN AGAIN  [R]", out screen.runAgainLabel);
             screen.race = ButtonBox("Race", page, new Vector2(210f, -852f), new Vector2(480f, 74f), FieldColor, Color.white, "RACE", out screen.raceLabel);
 
+            screen.celebration = BuildCelebration(canvas.transform, run);
+
             foreach (GameObject shown in new[] { screen.resultPage, screen.leaderboardPage })
                 Label("Disclaimer", shown.transform, Bottom, new Vector2(0f, 6f), new Vector2(1400f, 24f), 20, TextAnchor.MiddleCenter, plain, Art.Muted).text = Disclaimer;
             screen.resultPage.SetActive(false);
             screen.leaderboardPage.SetActive(false);
+        }
+
+        static Celebration BuildCelebration(Transform canvas, RunManager run)
+        {
+            RectTransform page = Group("Celebration", canvas);
+            var show = page.gameObject.AddComponent<Celebration>();
+            show.sounds = run.sounds;
+            show.group = page.gameObject.AddComponent<CanvasGroup>();
+            show.colors = new[] { Color.white, Art.Cyan, Art.Hex("DCE6F0"), Art.Hex("FFC53D") };
+            show.dim = Fill("Dim");
+
+            show.band = Box("Band", page, Center, Vector2.zero, new Vector2(4000f, 520f), new Color(PanelColor.r, PanelColor.g, PanelColor.b, 0.97f)).rectTransform;
+            show.edges = new[]
+            {
+                Box("Top Edge", show.band, Top, Vector2.zero, new Vector2(4000f, 12f), Color.white),
+                Box("Bottom Edge", show.band, Bottom, Vector2.zero, new Vector2(4000f, 12f), Color.white)
+            };
+            show.confetti = new GameObject("Confetti", typeof(RectTransform)).AddComponent<Confetti>();
+            Stretch(show.confetti.rectTransform);
+            show.confetti.raycastTarget = false;
+
+            // Not inside the band, which is squashed while it opens.
+            show.rank = Label("Rank", page, Center, new Vector2(0f, 76f), new Vector2(1200f, 280f), 270, TextAnchor.MiddleCenter, bold, Color.white);
+            show.headline = Label("Headline", page, Center, new Vector2(0f, -124f), new Vector2(1800f, 90f), 84, TextAnchor.MiddleCenter, bold, Color.white);
+            show.time = Label("Time", page, Center, new Vector2(0f, -200f), new Vector2(1200f, 56f), 50, TextAnchor.MiddleCenter, plain, Color.white);
+            foreach (Text text in new[] { show.rank, show.headline, show.time }) Shade(text);
+            show.flash = Fill("Flash");
+            page.gameObject.SetActive(false);
+            return show;
+
+            Image Fill(string name)
+            {
+                Image image = Box(name, page, Center, Vector2.zero, Vector2.zero, Color.clear);
+                Stretch(image.rectTransform);
+                return image;
+            }
+
+            void Stretch(RectTransform rect)
+            {
+                rect.SetParent(page, false);
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+            }
+        }
+
+        static Scrollbar ScrollBar(Transform page, Vector2 position, Vector2 size)
+        {
+            Image track = Box("Scrollbar", page, Top, position, size, FieldColor);
+            track.raycastTarget = true;
+            var bar = track.gameObject.AddComponent<Scrollbar>();
+            Image handle = Box("Handle", track.transform, Center, Vector2.zero, Vector2.zero, Art.Cyan);
+            handle.raycastTarget = true;
+            bar.handleRect = handle.rectTransform;
+            bar.targetGraphic = handle;
+            bar.direction = Scrollbar.Direction.TopToBottom;
+            bar.navigation = new Navigation { mode = Navigation.Mode.None };
+            return bar;
         }
 
         /// <summary>A panel in two parts: the numbers on the left and a chart on the right. Returns the left part.</summary>
