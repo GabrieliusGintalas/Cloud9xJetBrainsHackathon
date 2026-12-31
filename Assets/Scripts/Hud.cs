@@ -29,31 +29,20 @@ namespace Flickstep
         public Outline calloutOutline;
         [Tooltip("In the same order as ShotGrade.")]
         public Color[] gradeColors;
-        public Color headshotColor = Color.white, crackedColor = Color.gray;
+        public Color headshotColor = Color.white;
 
         float shownBest = -1f;
         RunRecord shownRival;
         float calloutTime = CalloutTime, calloutLeft, calloutTilt;
         bool isHeadshot;
 
-        void OnEnable()
-        {
-            run.ShotLanded += OnShot;
-            run.TargetCracked += OnCracked;
-        }
-
-        void OnDisable()
-        {
-            run.ShotLanded -= OnShot;
-            run.TargetCracked -= OnCracked;
-        }
-
-        void OnCracked() => ShowCallout("CRACKED", crackedColor, false);
+        void OnEnable() => run.ShotLanded += OnShot;
+        void OnDisable() => run.ShotLanded -= OnShot;
 
         void OnShot(Hitbox box, ShotGrade grade)
         {
             if (box == null) return;
-            string text = box.kind switch
+            callout.text = box.kind switch
             {
                 HitKind.Head => "HEADSHOT!",
                 HitKind.Body => "HIT!",
@@ -64,15 +53,8 @@ namespace Flickstep
                     _ => "HIT!"
                 }
             };
-            bool head = box.kind == HitKind.Head;
-            ShowCallout(text, head ? headshotColor : gradeColors[(int)grade], head);
-        }
-
-        void ShowCallout(string text, Color color, bool headshot)
-        {
-            isHeadshot = headshot;
-            callout.text = text;
-            callout.color = color;
+            isHeadshot = box.kind == HitKind.Head;
+            callout.color = isHeadshot ? headshotColor : gradeColors[(int)grade];
             calloutOutline.enabled = isHeadshot;
             calloutTime = calloutLeft = isHeadshot ? HeadshotTime : CalloutTime;
             calloutTilt = isHeadshot ? Random.Range(-7f, 7f) : 0f;

@@ -28,9 +28,6 @@ namespace Flickstep
             Burst(shards, point, -shotDirection * 0.4f, 26, 8.5f, 0.15f, 0.5f);
         }
 
-        /// <summary>A few chips off a target that holds.</summary>
-        public void Crack(Vector3 point, Vector3 shotDirection) => Burst(sparks, point, -shotDirection, 12, 5f, 0.08f, 0.3f);
-
         /// <summary>The whole figure breaks into cubes.</summary>
         public void Shatter(Vector3 feet, Vector3 shotDirection)
         {

@@ -146,27 +146,19 @@ namespace Flickstep.Tests
             player.Shoot();
             yield return null;
             Vector3 edge = enemy.target.position + Vector3.up * (enemy.targetRadius * 0.9f);
-            AimAt(edge);
-            Physics.SyncTransforms();
-            float miss = PlayerController.GetMiss(new Ray(player.EyePosition, player.transform.forward), enemy.target.GetComponent<Collider>());
-            Assert.AreEqual(0.9f, miss, 0.03f);
-            player.Shoot();
-            Assert.IsFalse(player.IsZipping, "A plain hit only cracks the target");
-            Assert.IsTrue(enemy.IsTargetUp && enemy.cracks.activeSelf);
-            Assert.AreEqual("CRACKED", Object.FindAnyObjectByType<Hud>().callout.text);
-            Assert.Greater(Vector3.Distance(edge, enemy.target.position), 0.8f, "It must need a new aim");
-            yield return new WaitForSeconds(0.1f);
             Quaternion pose = enemy.targetVisual.rotation;
             Vector3 place = enemy.target.position, size = enemy.targetVisual.lossyScale;
-            yield return Capture("cracked");
             yield return new WaitForSeconds(0.3f);
             Assert.Less(Quaternion.Angle(pose, enemy.targetVisual.rotation), 0.1f, "Targets hold still");
             Assert.Less(Vector3.Angle(enemy.targetVisual.forward, enemy.target.position - player.EyePosition), 0.1f, "Targets face the player");
             Assert.Less(Vector3.Distance(place, enemy.target.position), 0.001f);
             Assert.Less(Vector3.Distance(size, enemy.targetVisual.lossyScale), 0.001f);
-            AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * 0.9f));
+            AimAt(edge);
+            Physics.SyncTransforms();
+            float miss = PlayerController.GetMiss(new Ray(player.EyePosition, player.transform.forward), enemy.target.GetComponent<Collider>());
+            Assert.AreEqual(0.9f, miss, 0.03f);
             player.Shoot();
-            Assert.IsTrue(player.IsZipping, "The second hit breaks it");
+            Assert.IsTrue(player.IsZipping, "Any hit breaks a target");
             Assert.AreEqual(0, run.Bullseyes);
             yield return null;
             Assert.AreEqual("HIT!", Object.FindAnyObjectByType<Hud>().callout.text);
@@ -195,9 +187,9 @@ namespace Flickstep.Tests
         }
 
         [UnityTest]
-        public IEnumerator OnlyABullseyeBreaksATargetInOneShot()
+        public IEnumerator AnyHitBreaksATargetInOneShot()
         {
-            foreach ((float offset, bool breaks) in new[] { (0f, true), (0.4f, false), (0.9f, false) })
+            foreach (float offset in new[] { 0f, 0.4f, 0.9f })
             {
                 run.Restart();
                 yield return null;
@@ -207,13 +199,8 @@ namespace Flickstep.Tests
                 yield return null;
                 AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * offset));
                 player.Shoot();
-                Assert.AreEqual(breaks, player.IsZipping, $"First hit, {offset} from the center");
+                Assert.IsTrue(player.IsZipping, $"{offset} from the center");
                 Assert.IsTrue(next.IsStanding, "The next enemy always needs its own headshot");
-                if (breaks) continue;
-                yield return null;
-                AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * offset));
-                player.Shoot();
-                Assert.IsTrue(player.IsZipping, $"Second hit, {offset} from the center");
             }
         }
 

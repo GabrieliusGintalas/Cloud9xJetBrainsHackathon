@@ -124,7 +124,6 @@ namespace Flickstep.EditorTools
             hud.callout = Label("Callout", playing, Center, new Vector2(0f, -200f), new Vector2(400f, 70f), 60, TextAnchor.MiddleCenter, bold, Art.Cyan);
             hud.callout.text = "";
             hud.gradeColors = GradeColors;
-            hud.crackedColor = Art.Muted;
             hud.headshotColor = Art.Hex("A3000F");
             hud.calloutOutline = hud.callout.gameObject.AddComponent<Outline>();
             hud.calloutOutline.effectColor = Art.Hex("FFF1D0");

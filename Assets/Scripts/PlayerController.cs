@@ -173,13 +173,6 @@ namespace Flickstep
         void Land(Hitbox box, Ray shot, Vector3 point, float miss)
         {
             ShotGrade grade = GetGrade(miss);
-            if (box != null && box.kind == HitKind.Target && box.enemy.OnlyCracks(grade))
-            {
-                run.NotifyCrack();
-                Shake(0.4f);
-                box.enemy.CrackTarget(point, shot.direction);
-                return;
-            }
             run.NotifyHit(box, grade);
             if (box == null)
             {

@@ -40,6 +40,7 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 | 24 | "dont make the targets animated or moving side to side" | They appear at once and hold still. A test checks it. |
 | 25 | "the target should face the player and not the enemy that was just shot" | The AI had tilted targets to show their thickness, which made them look away from the player. They now face the player exactly, and beveled, shaded edges show the depth instead. |
 | 26 | "convert the 3D targets back to 2D. Honestly, the 2D are more clean and easier to recognize and see." | Back to flat rings and flat broken pieces. The cracks on a damaged target now stop before the red center, so the next shot is easy to aim. |
+| 27 | "remove the having to hit the target twice if we dont hit the bullseye" | Any hit breaks a target again. Accuracy decides how fast you zip. |
 
 ## Challenges and fixes
 
@@ -69,9 +70,9 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 
 | Simulated player | Main route | With shortcuts |
 | --- | --- | --- |
-| First-timer | 81 s | |
-| Regular | 51 s | 38 s |
-| Pro | 26 s | 20 s |
+| First-timer | 66 s | |
+| Regular | 42 s | 30 s |
+| Pro | 25 s | 18 s |
 
 A pro on the main route beats a regular who takes every shortcut, so aim still matters more than knowing the skips.
 
@@ -143,14 +144,14 @@ These are estimates from a model, not real people, and they cannot say whether t
 
 **Problem:** After more playtesting I noticed that clicking anywhere on the target was the better strategy. My seven saved runs agreed: a bullseye took 0.14 s longer to aim than an edge hit, and the next headshot came no sooner. A faster zip saves almost nothing, because players aim during the zip anyway.
 
-**Fix:** Accuracy now changes the number of shots, not just the speed. A bullseye breaks the target in one shot. Any other hit only cracks it and knocks it across the head, so it needs a new aim and a second shot. The AI's first version let a perfect hit open the next target too and let gray break it in one. I turned that down for this simpler rule.
+**What I tried:** Accuracy changed the number of shots, not just the speed. A bullseye breaks the target in one shot. Any other hit only cracks it and knocks it across the head, so it needs a new aim and a second shot. The AI's first version let a perfect hit open the next target too and let gray break it in one. I turned that down for this simpler rule.
 
-| Simulated player, same skill | Old rules | New rules |
+| Simulated player, same skill | One shot | Two shots unless it is a bullseye |
 | --- | --- | --- |
 | Takes aim | 47.7 s | 49.7 s |
 | Spams | 40.3 s | 54.1 s |
 
-A test now fails if spamming ever becomes the faster strategy again.
+**Decision:** It worked on paper, but I took it out again after playing with it. Any hit breaks a target in one shot, and accuracy decides the zip speed. The simulation still says that rushing is faster, so this is a choice for flow over balance.
 
 ## My notes
 

@@ -12,7 +12,7 @@ namespace Flickstep
         [Range(0f, 1f)] public float volume = 0.5f;
 
         AudioSource pitched, plain;
-        AudioClip shot, ping, thud, chime, smash, miss, whoosh, roar, blast, crack;
+        AudioClip shot, ping, thud, chime, smash, miss, whoosh, roar, blast;
         int chain;
 
         void Awake()
@@ -38,7 +38,6 @@ namespace Flickstep
                 rumble += (noise - rumble) * 0.12f;
                 return Tone(95f - 90f * t, t) * Mathf.Exp(-13f * t) * 0.9f + rumble * Mathf.Exp(-9f * t) * 1.5f + noise * Mathf.Exp(-70f * t) * 0.35f;
             });
-            crack = Clip("Crack", 0.12f, t => (Noise() * 0.5f + Tone(2600f, t) * 0.25f) * Mathf.Exp(-45f * t) + Tone(300f, t) * Mathf.Exp(-40f * t) * 0.5f);
             thud = Clip("Thud", 0.18f, t => Tone(130f - 200f * t, t) * Mathf.Exp(-22f * t) * 0.9f);
             chime = Clip("Chime", 0.4f, t => (Tone(1318f, t) + Tone(t < 0.06f ? 1318f : 1976f, t)) * Mathf.Exp(-11f * t) * 0.3f);
             float previous = 0f;
@@ -82,8 +81,6 @@ namespace Flickstep
             chain = 0;
             plain.PlayOneShot(thud, volume);
         }
-
-        public void Crack() => plain.PlayOneShot(crack, volume);
 
         public void Miss()
         {

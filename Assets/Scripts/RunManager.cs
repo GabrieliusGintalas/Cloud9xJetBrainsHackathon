@@ -12,7 +12,6 @@ namespace Flickstep
 
         /// <summary>Raised for every shot. A null hitbox is a miss.</summary>
         public event Action<Hitbox, ShotGrade> ShotLanded;
-        public event System.Action TargetCracked;
         public event Action Restarted;
 
         public PlayerController player;
@@ -112,13 +111,6 @@ namespace Flickstep
                     Finish();
                     break;
             }
-        }
-
-        /// <summary>A hit outside the bullseye that only damaged the target.</summary>
-        public void NotifyCrack()
-        {
-            TargetCracked?.Invoke();
-            sounds.Crack();
         }
 
         public void NotifyLanded(Enemy spot)

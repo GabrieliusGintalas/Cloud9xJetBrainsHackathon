@@ -74,12 +74,9 @@ namespace Flickstep.EditorTools
                 foreach (Vector3 eye in eyes)
                 {
                     sees &= !Physics.Linecast(eye, EyeAt(spot));
-                    foreach (bool afterCrack in new[] { false, true })
-                    {
-                        Vector3 target = enemy.GetTargetPoint(eye, afterCrack, out float scale);
-                        Vector3 side = Side(eye, spot) * (enemy.targetRadius * scale * enemy.targetSize), up = Vector3.up * (enemy.targetRadius * scale * enemy.targetSize);
-                        foreach (Vector3 edge in new[] { Vector3.zero, side, -side, up, -up }) sees &= !Physics.Linecast(eye, target + edge);
-                    }
+                    Vector3 target = enemy.GetTargetPoint(eye, out float scale);
+                    Vector3 side = Side(eye, spot) * (enemy.targetRadius * scale * enemy.targetSize), up = Vector3.up * (enemy.targetRadius * scale * enemy.targetSize);
+                    foreach (Vector3 edge in new[] { Vector3.zero, side, -side, up, -up }) sees &= !Physics.Linecast(eye, target + edge);
                 }
             }
             enemy.transform.position = home;

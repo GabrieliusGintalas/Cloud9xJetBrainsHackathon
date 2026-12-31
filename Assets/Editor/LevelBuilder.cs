@@ -371,20 +371,6 @@ namespace Flickstep.EditorTools
             enemy.targetVisual = new GameObject("Bullseye").transform;
             enemy.targetVisual.SetParent(target.transform, false);
             Art.Bullseye(enemy.targetVisual, enemy.targetRadius, Art.TargetRings(tuning));
-            enemy.cracks = new GameObject("Cracks");
-            enemy.cracks.transform.SetParent(enemy.targetVisual, false);
-            enemy.cracks.transform.localPosition = Vector3.back * (enemy.targetRadius * 0.32f);
-            foreach ((float angle, float length) in new[] { (12f, 0.9f), (75f, 0.6f), (128f, 0.92f), (196f, 0.7f), (247f, 0.9f), (318f, 0.62f) })
-            {
-                Quaternion turn = Quaternion.Euler(0f, 0f, angle);
-                // They start outside the bullseye, so it stays easy to aim at.
-                float from = tuning.bullseyeSize;
-                Transform line = Art.Shape("Crack", PrimitiveType.Cube, enemy.cracks.transform, turn * Vector3.right * (enemy.targetRadius * (from + length) / 2f),
-                    new Vector3(enemy.targetRadius * (length - from), enemy.targetRadius * 0.075f, 0.004f), Art.TargetInk, false).transform;
-                line.localRotation = turn;
-            }
-            Art.NoShadows(enemy.cracks);
-            enemy.cracks.SetActive(false);
             target.SetActive(false);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/Enemy.prefab");

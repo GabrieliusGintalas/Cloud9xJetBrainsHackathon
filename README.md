@@ -15,7 +15,7 @@ A booth game has seconds to explain itself and a couple of minutes per player. F
 ## Features
 
 - **Aim is movement.** Headshots go off with a bang and bring up the target at once. Body shots take two. The target stays up until you hit it.
-- **Accuracy is speed.** A red bullseye breaks the target in one shot and zips you across twice as fast. Gray or white only cracks it and knocks it to a new spot, so it takes a second shot. Rushing costs you. You can line up the next shot on the way.
+- **Accuracy is speed.** Any hit breaks the target, but a red bullseye zips you across twice as fast as white. Gray is 1.25 times as fast. You can line up the next shot on the way.
 - **Risk is speed too.** Five shortcuts skip part of the level, each through a fast enemy with a small target. Glowing windows mark some of them.
 - **Seven sections** with 29 enemies, 24 of them on the main route. The only way to skip ahead is a shortcut, and a level check enforces it.
 - **Race anyone.** Pick a run on the leaderboard and its ghost runs beside you.

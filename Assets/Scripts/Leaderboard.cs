@@ -50,7 +50,7 @@ namespace Flickstep
     {
         // The level version is part of the name, so times and ghosts from an older layout are never raced.
         // Raise it whenever the route changes.
-        const int LevelVersion = 7;
+        const int LevelVersion = 8;
 
         public static readonly string BestRunName = $"best-run-v{LevelVersion}.json";
         public static readonly string LeaderboardName = $"leaderboard-v{LevelVersion}.json";
