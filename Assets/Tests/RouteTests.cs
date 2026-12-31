@@ -161,6 +161,7 @@ namespace Flickstep.Tests
             yield return Capture("cracked");
             yield return new WaitForSeconds(0.3f);
             Assert.Less(Quaternion.Angle(pose, enemy.targetVisual.rotation), 0.1f, "Targets hold still");
+            Assert.Less(Vector3.Angle(enemy.targetVisual.forward, enemy.target.position - player.EyePosition), 0.1f, "Targets face the player");
             Assert.Less(Vector3.Distance(place, enemy.target.position), 0.001f);
             Assert.Less(Vector3.Distance(size, enemy.targetVisual.lossyScale), 0.001f);
             AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * 0.9f));

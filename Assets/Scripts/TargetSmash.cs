@@ -4,7 +4,7 @@ namespace Flickstep
 {
     /// <summary>
     /// Breaks a bullseye along cracks that start where the bullet landed. The pieces fly away from that point.
-    /// The pieces are solid. One mesh holds every piece and is reused, so smashing a target creates no garbage.
+    /// One mesh holds every piece and is reused, so smashing a target creates no garbage.
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public class TargetSmash : MonoBehaviour
@@ -12,17 +12,7 @@ namespace Flickstep
         const int Cracks = 13;
         const int Bands = 3;
         const int Pieces = Cracks * Bands;
-        const int Corners = 8;
-        /// <summary>In radii.</summary>
-        const float Thickness = 0.16f;
         const float Gravity = 9f;
-
-        /// <summary>Corners 0 to 3 are the front of a piece, 4 to 7 the back.</summary>
-        static readonly int[] Sides =
-        {
-            0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6,
-            0, 4, 5, 0, 5, 1, 1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0
-        };
 
         struct Piece
         {
@@ -31,9 +21,9 @@ namespace Flickstep
         }
 
         readonly Piece[] pieces = new Piece[Pieces];
-        readonly Vector3[] corners = new Vector3[Pieces * Corners];
-        readonly Vector3[] vertices = new Vector3[Pieces * Corners];
-        readonly Vector2[] uvs = new Vector2[Pieces * Corners];
+        readonly Vector3[] corners = new Vector3[Pieces * 4];
+        readonly Vector3[] vertices = new Vector3[Pieces * 4];
+        readonly Vector2[] uvs = new Vector2[Pieces * 4];
         readonly Vector2[,] cuts = new Vector2[Cracks, Bands + 1];
 
         Mesh mesh;
@@ -47,8 +37,17 @@ namespace Flickstep
             view = GetComponent<MeshRenderer>();
             view.enabled = false;
 
-            var triangles = new int[Pieces * Sides.Length];
-            for (int i = 0; i < triangles.Length; i++) triangles[i] = i / Sides.Length * Corners + Sides[i % Sides.Length];
+            var triangles = new int[Pieces * 6];
+            for (int i = 0; i < Pieces; i++)
+            {
+                int v = i * 4, t = i * 6;
+                triangles[t] = v;
+                triangles[t + 1] = v + 1;
+                triangles[t + 2] = v + 2;
+                triangles[t + 3] = v;
+                triangles[t + 4] = v + 2;
+                triangles[t + 5] = v + 3;
+            }
             mesh = new Mesh { name = "Target Smash" };
             mesh.MarkDynamic();
             mesh.vertices = vertices;
@@ -80,19 +79,13 @@ namespace Flickstep
             for (int i = 0; i < Pieces; i++)
             {
                 int crack = i / Bands, band = i % Bands, next = (crack + 1) % Cracks;
-                int v = i * Corners;
+                int v = i * 4;
                 uvs[v] = cuts[crack, band];
                 uvs[v + 1] = cuts[crack, band + 1];
                 uvs[v + 2] = cuts[next, band + 1];
                 uvs[v + 3] = cuts[next, band];
                 Vector2 middle = (uvs[v] + uvs[v + 1] + uvs[v + 2] + uvs[v + 3]) / 4f;
-                Vector3 half = target.forward * (radius * Thickness / 2f);
-                for (int c = 0; c < 4; c++)
-                {
-                    uvs[v + c + 4] = uvs[v + c];
-                    corners[v + c] = ToWorld(uvs[v + c] - middle) - half;
-                    corners[v + c + 4] = corners[v + c] + half * 2f;
-                }
+                for (int c = 0; c < 4; c++) corners[v + c] = ToWorld(uvs[v + c] - middle);
 
                 Vector2 away = middle - impact;
                 // The closer to the bullet, the harder the piece is thrown.
@@ -146,7 +139,7 @@ namespace Flickstep
                 Vector3 position = piece.center + piece.velocity * age + Vector3.down * (0.5f * Gravity * age * age);
                 Quaternion rotation = Quaternion.AngleAxis(piece.spin * age, piece.spinAxis);
                 float size = 1f - t * t * t;
-                for (int c = i * Corners; c < (i + 1) * Corners; c++) vertices[c] = position + rotation * corners[c] * size;
+                for (int c = 0; c < 4; c++) vertices[i * 4 + c] = position + rotation * corners[i * 4 + c] * size;
             }
             mesh.vertices = vertices;
             mesh.RecalculateBounds();

@@ -26,8 +26,6 @@ namespace Flickstep
         [Tooltip("Beyond this distance, targets grow so they stay readable and still need a flick.")]
         [Min(1f)] public float targetGrowDistance = 14f;
         [Min(1f)] public float targetMaxScale = 2f;
-        [Tooltip("How far targets lean, in degrees, so their thickness shows. They hold still. Only for looks.")]
-        [Range(0f, 30f)] public float targetLean = 24f;
 
         [Header("Accuracy")]
         [Tooltip("A bullseye breaks a target in one shot. Any other hit only cracks it and knocks it to another spot, and the next hit breaks it, wherever it lands.")]

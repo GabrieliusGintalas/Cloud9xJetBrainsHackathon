@@ -26,13 +26,12 @@ Shader "Flickstep/Bullseye Shards"
             float _Center;
             half4 _Color0, _Color1, _Color2, _Color3, _Color4, _Color5;
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; };
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
             v2f vert (appdata v)
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.uv;
-                o.world = mul(unity_ObjectToWorld, v.vertex).xyz;
                 return o;
             }
             half4 frag (v2f i) : SV_Target
@@ -43,11 +42,7 @@ Shader "Flickstep/Bullseye Shards"
                 color = r < _Edges.y ? _Color2 : color;
                 color = r < _Edges.z ? _Color3 : color;
                 color = r < _Edges.w ? _Color4 : color;
-                color = r < _Center ? _Color5 : color;
-                // Shade each flat side by where it faces, so tumbling pieces look solid.
-                float3 normal = normalize(cross(ddy(i.world), ddx(i.world)));
-                color.rgb *= 0.75 + 0.25 * dot(normal, normalize(float3(-0.4, 0.8, -0.45)));
-                return color;
+                return r < _Center ? _Color5 : color;
             }
             ENDHLSL
         }

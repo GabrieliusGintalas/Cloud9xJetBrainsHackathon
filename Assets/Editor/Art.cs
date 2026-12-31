@@ -23,7 +23,7 @@ namespace Flickstep.EditorTools
         public static readonly Color Muted = Hex("8FA3BA");
 
         public static Material Top, Slab, Wall, Prop, Trim, Glow, Screen, Cloud, StormCloud, Skyline;
-        public static Material Enemy, EnemyPassed, Flash, TargetInk, TargetWhite, TargetGray, TargetRed, TargetSide, Ghost, Gun, GunLight, GunDark, Tracer, Banner, TargetShards;
+        public static Material Enemy, EnemyPassed, Flash, TargetInk, TargetWhite, TargetGray, TargetRed, Ghost, Gun, GunLight, GunDark, Tracer, Banner, TargetShards;
 
         public static void CreateMaterials()
         {
@@ -43,8 +43,7 @@ namespace Flickstep.EditorTools
             TargetInk = Unlit("Target Ink", Hex("050608"));
             TargetWhite = Unlit("Target White", Hex("E9EDF1"));
             TargetGray = Unlit("Target Gray", Hex("8E98A5"));
-            TargetRed = Lit("Target Red", Hex("F01818"), Hex("F01818") * 0.85f);
-            TargetSide = Lit("Target Side", Hex("A9B4C2"), Hex("66717F"));
+            TargetRed = Unlit("Target Red", Hex("F01818"));
             Tracer = Unlit("Tracer", Hex("BFEBFF") * 1.5f);
             Banner = Unlit("Banner", Cyan);
             Gun = Metal("Gun", Hex("232A35"));
@@ -145,33 +144,16 @@ namespace Flickstep.EditorTools
             return box;
         }
 
-        /// <summary>
-        /// A solid target with raised steps, front at -Z. The red dome is centered on the parent, so it stays
-        /// where the player aims however far the target leans.
-        /// </summary>
+        /// <summary>Flat rings, each just in front of the one before. Faces -Z.</summary>
         public static void Bullseye(Transform parent, float radius, params (float size, Material material)[] rings)
         {
-            // How far behind the front each color sits, in radii. Each has a black outline just behind it.
-            // The faces keep their exact color. The sides are shaded, which makes it look solid.
-            Disc("White outline", rings[0].size, 0.2f, 0.05f, rings[0].material);
-            Disc("White", rings[1].size, 0.18f, 0.02f, rings[1].material);
-            Disc("White side", 0.94f, 0.25f, 0.26f, TargetSide);
-            Disc("Back", 0.97f, 0.51f, 0.05f, TargetInk);
-            Disc("Gray outline", rings[2].size, 0.07f, 0.03f, rings[2].material);
-            Disc("Gray", rings[3].size, 0.05f, 0.02f, rings[3].material);
-            Disc("Gray side", rings[3].size, 0.1f, 0.1f, TargetSide);
-            Disc("Center outline", rings[4].size, 0.01f, 0.05f, rings[4].material);
-
-            float center = radius * 2f * rings[^1].size;
-            Shape("Center", PrimitiveType.Sphere, parent, Vector3.zero, new Vector3(center, center, center * 0.8f), rings[^1].material, false);
-            NoShadows(parent.gameObject);
-
-            void Disc(string name, float size, float face, float depth, Material material)
+            for (int i = 0; i < rings.Length; i++)
             {
-                float width = radius * 2f * size;
-                GameObject disc = Shape(name, PrimitiveType.Cylinder, parent, Vector3.forward * (radius * (face + depth / 2f)),
-                    new Vector3(width, radius * depth / 2f, width), material, false);
+                float width = radius * 2f * rings[i].size;
+                GameObject disc = Shape($"Ring {i + 1}", PrimitiveType.Cylinder, parent, Vector3.back * (radius * 0.05f * i),
+                    new Vector3(width, radius * 0.015f, width), rings[i].material, false);
                 disc.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                NoShadows(disc);
             }
         }
 

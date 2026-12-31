@@ -37,7 +37,9 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 | 21 | "spam hitting the target instead of being accurate is kind of like the better strategy", so make the bullseye a lot better. | Accuracy now decides how many shots you need. See challenge 14. |
 | 22 | "Bullseye should just make it so the target's 1 shot. Everything else should be 2 shot." I rejected the AI's idea that a perfect hit also opens the next target. | Red breaks a target in one shot, gray and white in two. Every enemy needs its own headshot again. |
 | 23 | "make the targets 3D instead of just like 2D sprites" | Thick stepped targets with a domed center that sway a little, and solid broken pieces. |
-| 24 | "dont make the targets animated or moving side to side" | They appear at once and hold still, at a fixed angle so the thickness still shows. A test checks it. |
+| 24 | "dont make the targets animated or moving side to side" | They appear at once and hold still. A test checks it. |
+| 25 | "the target should face the player and not the enemy that was just shot" | The AI had tilted targets to show their thickness, which made them look away from the player. They now face the player exactly, and beveled, shaded edges show the depth instead. |
+| 26 | "convert the 3D targets back to 2D. Honestly, the 2D are more clean and easier to recognize and see." | Back to flat rings and flat broken pieces. The cracks on a damaged target now stop before the red center, so the next shot is easy to aim. |
 
 ## Challenges and fixes
 
