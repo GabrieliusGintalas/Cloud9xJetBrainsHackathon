@@ -12,7 +12,7 @@ namespace Flickstep
         [Range(0f, 1f)] public float volume = 0.5f;
 
         AudioSource pitched, plain;
-        AudioClip shot, ping, thud, chime, smash, miss, whoosh, roar;
+        AudioClip shot, ping, thud, chime, smash, miss, whoosh, roar, blast;
         int chain;
 
         void Awake()
@@ -30,6 +30,13 @@ namespace Flickstep
                 float crack = Noise();
                 body += (crack - body) * 0.25f;
                 return crack * Mathf.Exp(-90f * t) * 0.7f + body * Mathf.Exp(-22f * t) * 1.1f + Tone(120f - 160f * t, t) * Mathf.Exp(-26f * t) * 0.8f;
+            });
+            float rumble = 0f;
+            blast = Clip("Blast", 0.45f, t =>
+            {
+                float noise = Noise();
+                rumble += (noise - rumble) * 0.12f;
+                return Tone(95f - 90f * t, t) * Mathf.Exp(-13f * t) * 0.9f + rumble * Mathf.Exp(-9f * t) * 1.5f + noise * Mathf.Exp(-70f * t) * 0.35f;
             });
             thud = Clip("Thud", 0.18f, t => Tone(130f - 200f * t, t) * Mathf.Exp(-22f * t) * 0.9f);
             chime = Clip("Chime", 0.4f, t => (Tone(1318f, t) + Tone(t < 0.06f ? 1318f : 1976f, t)) * Mathf.Exp(-11f * t) * 0.3f);
@@ -61,11 +68,12 @@ namespace Flickstep
 
         public void ResetChain() => chain = 0;
 
-        /// <summary>Climbs a semitone with every headshot in a row.</summary>
+        /// <summary>A deep blast under a ping that climbs a semitone with every headshot in a row.</summary>
         public void Headshot()
         {
             pitched.pitch = Mathf.Pow(2f, Mathf.Min(chain++, MaxChainSteps) / 12f);
             pitched.PlayOneShot(ping, volume);
+            plain.PlayOneShot(blast, volume);
         }
 
         public void BodyShot()

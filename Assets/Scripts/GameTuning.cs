@@ -7,18 +7,20 @@ namespace Flickstep
     public class GameTuning : ScriptableObject
     {
         [Header("Core loop (seconds)")]
-        [Tooltip("Zip time for a shot in the bullseye.")]
-        [Min(0.01f)] public float zipTime = 0.12f;
-        [Tooltip("Zip time for a shot on the very edge of the target.")]
-        [Min(0.01f)] public float slowZipTime = 0.45f;
-        [Min(0.1f)] public float targetLifetime = 1.5f;
-        [Min(0f)] public float enemyRespawnDelay = 1f;
+        [Tooltip("For a plain hit. The part of every zip that does not depend on distance.")]
+        [Min(0.01f)] public float zipBaseTime = 0.42f;
+        [Tooltip("For a plain hit. Added per meter, so long shortcuts are not free.")]
+        [Min(0f)] public float zipTimePerMeter = 0.008f;
+        [Tooltip("How many times faster a clean hit travels than a plain one.")]
+        [Min(1f)] public float cleanZipSpeed = 1.25f;
+        [Tooltip("How many times faster a perfect hit travels than a plain one.")]
+        [Min(1f)] public float perfectZipSpeed = 2f;
+        [Tooltip("A click this close to landing still counts, and fires on landing.")]
+        [Min(0f)] public float shotBuffer = 0.15f;
         [Min(0f)] public float missDelay = 0.3f;
 
         [Header("Enemies")]
         [Min(1)] public int bodyShotsToDrop = 2;
-        [Tooltip("Enemies further away than this stay hidden, so nobody can snipe past whole sections.")]
-        [Min(50f)] public float enemyRange = 75f;
 
         [Header("Target")]
         [Tooltip("Beyond this distance, targets grow so they stay readable and still need a flick.")]
@@ -28,9 +30,9 @@ namespace Flickstep
 
         [Header("Shot grades (share of the radius, for heads and targets)")]
         [Tooltip("Inside this is PERFECT. It is also the size of the colored bullseye, so rebuild the level after changing it.")]
-        [Range(0.1f, 0.9f)] public float bullseyeSize = 0.36f;
+        [Range(0.1f, 0.9f)] public float bullseyeSize = 0.18f;
         [Tooltip("Inside this is CLEAN. Everything further out is HIT.")]
-        [Range(0.1f, 1f)] public float cleanSize = 0.68f;
+        [Range(0.1f, 1f)] public float cleanSize = 0.55f;
 
         [Header("Look")]
         [Tooltip("Degrees turned per mouse count.")]
@@ -44,5 +46,7 @@ namespace Flickstep
         [Tooltip("Turn off for players who get motion sick.")]
         public bool fieldOfViewKick = true;
         [Range(0f, 25f)] public float fieldOfViewKickAmount = 10f;
+        [Tooltip("Degrees of camera shake when an enemy or target is hit. It never moves the aim. 0 turns it off.")]
+        [Range(0f, 2f)] public float shakeAngle = 0.18f;
     }
 }

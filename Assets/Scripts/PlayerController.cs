@@ -9,6 +9,8 @@ namespace Flickstep
     {
         const float MaxPitch = 89f;
         const float ShotRange = 500f;
+        const float ShakeTime = 0.14f;
+        const float SpeedLinesPerSecond = 90f;
 
         public GameTuning tuning;
         public RunManager run;
@@ -25,10 +27,17 @@ namespace Flickstep
         Enemy zipSpot;
         Vector3 zipFrom, zipTo;
         float zipElapsed, zipDuration;
+        ShotGrade zipGrade;
         float missDelayLeft;
+        float shakeLeft, shakeStrength, speedLinesDue;
+        bool shotBuffered;
 
         public Vector3 EyePosition => transform.position;
         public bool IsZipping => zipSpot != null;
+        /// <summary>The enemy being zipped to, or null.</summary>
+        public Enemy ZipSpot => zipSpot;
+        public float Yaw => yaw;
+        public float Pitch => pitch;
         public bool IsMissDelayed => missDelayLeft > 0f;
         public bool UsingGamepad { get; private set; }
 
@@ -87,8 +96,14 @@ namespace Flickstep
                 return;
             }
 
-            // The finish screens own the mouse.
-            if (run.State == RunManager.RunState.Finished) return;
+            if (run.State == RunManager.RunState.Replaying)
+            {
+                UpdateZip();
+                return;
+            }
+
+            // The result and leaderboard pages own the mouse.
+            if (run.State == RunManager.RunState.Finished || run.IsMenuOpen) return;
 
             ReadLook();
             UpdateZip();
@@ -98,8 +113,28 @@ namespace Flickstep
                 NoteDevice(shoot);
                 // The click that captures the mouse is not a shot.
                 if (!UsingGamepad && Cursor.lockState != CursorLockMode.Locked) SetCursorCaptured(true);
+                else if (IsZipping) shotBuffered = zipDuration - zipElapsed <= tuning.shotBuffer;
                 else Shoot();
             }
+            else if (shotBuffered && !IsZipping)
+            {
+                Shoot();
+            }
+        }
+
+        /// <summary>Update sets the exact aim again before any shot, so the shake can never move a bullet.</summary>
+        void LateUpdate()
+        {
+            shakeLeft = Mathf.Max(0f, shakeLeft - Time.deltaTime);
+            float amount = shakeStrength * tuning.shakeAngle * (shakeLeft / ShakeTime);
+            float wave = shakeLeft * 90f;
+            transform.rotation = Quaternion.Euler(pitch, yaw, 0f) * Quaternion.Euler(Mathf.Sin(wave) * amount, 0f, Mathf.Cos(wave * 0.7f) * amount);
+        }
+
+        void Shake(float strength)
+        {
+            shakeLeft = ShakeTime;
+            shakeStrength = strength;
         }
 
         public void SetLook(float newYaw, float newPitch)
@@ -111,6 +146,7 @@ namespace Flickstep
 
         public void Shoot()
         {
+            shotBuffered = false;
             if (IsZipping || IsMissDelayed || run.State == RunManager.RunState.Finished) return;
             run.NotifyShot();
 
@@ -124,21 +160,34 @@ namespace Flickstep
 
             // Only the round things have a center worth aiming for.
             float miss = box != null && box.kind != HitKind.Body ? GetMiss(shot, hit.collider) : 1f;
-            run.NotifyHit(box, GetGrade(miss));
+            run.ghost.AddShot(new ShotSample
+            {
+                time = run.RunTime, yaw = yaw, pitch = pitch, hit = box != null, miss = miss,
+                kind = box != null ? box.kind : default, order = box != null && box.enemy != null ? box.enemy.order : 0
+            });
+            if (box == null && struck) run.effects.Impact(hit.point, hit.normal);
+            Land(box, shot, hit.point, miss);
+        }
+
+        /// <summary>Everything a shot does once it is known what it hit.</summary>
+        void Land(Hitbox box, Ray shot, Vector3 point, float miss)
+        {
+            ShotGrade grade = GetGrade(miss);
+            run.NotifyHit(box, grade);
             if (box == null)
             {
                 missDelayLeft = tuning.missDelay;
-                if (struck) run.effects.Impact(hit.point, hit.normal);
                 return;
             }
 
+            Shake(box.kind is HitKind.Target or HitKind.Finish ? 1f : 0.6f);
             switch (box.kind)
             {
-                case HitKind.Head: box.enemy.HitHead(hit.point, shot.direction); break;
-                case HitKind.Body: box.enemy.HitBody(hit.point, shot.direction); break;
+                case HitKind.Head: box.enemy.HitHead(point, shot.direction); break;
+                case HitKind.Body: box.enemy.HitBody(point, shot.direction); break;
                 case HitKind.Target:
                     box.enemy.SmashTarget(shot);
-                    ZipTo(box.enemy, miss);
+                    ZipTo(box.enemy, grade);
                     break;
                 case HitKind.Finish:
                     run.effects.SmashTarget(box.transform, box.GetComponent<SphereCollider>().radius, shot, true);
@@ -146,10 +195,24 @@ namespace Flickstep
             }
         }
 
+        /// <summary>Carries out a recorded shot. The outcome is taken from the recording, so a replay can never drift off course.</summary>
+        public void ReplayShot(ShotSample sample, Enemy enemy)
+        {
+            if (IsZipping) EndZip();
+            SetLook(sample.yaw, sample.pitch);
+            run.NotifyShot();
+            var shot = new Ray(transform.position, transform.forward);
+            Hitbox box = !sample.hit ? null : sample.kind == HitKind.Finish ? run.finishTarget.GetComponent<Hitbox>() : enemy.GetHitbox(sample.kind);
+            Vector3 point = shot.GetPoint(box != null ? Vector3.Distance(shot.origin, box.transform.position) : ShotRange);
+            weapon.Fire(point);
+            Land(box, shot, point, sample.miss);
+        }
+
         public void ResetToStart()
         {
             zipSpot = null;
-            missDelayLeft = 0f;
+            missDelayLeft = shakeLeft = 0f;
+            shotBuffered = false;
             transform.position = startPosition;
             view.fieldOfView = tuning.fieldOfView;
             SetLook(startYaw, 0f);
@@ -190,18 +253,27 @@ namespace Flickstep
         public ShotGrade GetGrade(float miss) =>
             miss <= tuning.bullseyeSize ? ShotGrade.Perfect : miss <= tuning.cleanSize ? ShotGrade.Clean : ShotGrade.Hit;
 
-        /// <summary>Full speed in the bullseye, then slower toward the edge of the target.</summary>
-        public float GetZipTime(float miss) =>
-            Mathf.Lerp(tuning.zipTime, tuning.slowZipTime, Mathf.InverseLerp(tuning.bullseyeSize, 1f, miss));
+        /// <summary>A perfect hit is close to an instant snap, and the others take their time.</summary>
+        public float GetZipTime(ShotGrade grade, float distance)
+        {
+            float speed = grade switch
+            {
+                ShotGrade.Perfect => tuning.perfectZipSpeed,
+                ShotGrade.Clean => tuning.cleanZipSpeed,
+                _ => 1f
+            };
+            return (tuning.zipBaseTime + tuning.zipTimePerMeter * distance) / speed;
+        }
 
-        void ZipTo(Enemy enemy, float miss)
+        void ZipTo(Enemy enemy, ShotGrade grade)
         {
             zipSpot = enemy;
             zipFrom = transform.position;
             zipTo = enemy.transform.position + Vector3.up * Enemy.HeadHeight;
             zipElapsed = 0f;
-            zipDuration = GetZipTime(miss);
-            speedLines.Emit(miss <= tuning.bullseyeSize ? 60 : 20);
+            zipGrade = grade;
+            zipDuration = GetZipTime(grade, Vector3.Distance(zipFrom, zipTo));
+            speedLinesDue = 0f;
         }
 
         void UpdateZip()
@@ -211,12 +283,22 @@ namespace Flickstep
 
             zipElapsed += Time.deltaTime;
             float t = Mathf.Clamp01(zipElapsed / zipDuration);
-            float eased = 1f - (1f - t) * (1f - t) * (1f - t);
+            // Eases out, with a harder snap for a perfect hit.
+            float eased = 1f - Mathf.Pow(1f - t, zipGrade == ShotGrade.Perfect ? 3f : 2f);
             transform.position = Vector3.LerpUnclamped(zipFrom, zipTo, eased);
             if (tuning.fieldOfViewKick)
                 view.fieldOfView += Mathf.Sin(t * Mathf.PI) * tuning.fieldOfViewKickAmount;
 
-            if (t < 1f) return;
+            speedLinesDue += SpeedLinesPerSecond * (1f - t) * Time.deltaTime;
+            speedLines.Emit((int)speedLinesDue);
+            speedLinesDue %= 1f;
+
+            if (t >= 1f) EndZip();
+        }
+
+        void EndZip()
+        {
+            transform.position = zipTo;
             Enemy landed = zipSpot;
             zipSpot = null;
             run.NotifyLanded(landed);

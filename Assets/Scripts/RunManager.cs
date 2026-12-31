@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Flickstep
@@ -7,10 +8,11 @@ namespace Flickstep
     [DefaultExecutionOrder(-20)]
     public class RunManager : MonoBehaviour
     {
-        public enum RunState { Ready, Running, Finished }
+        public enum RunState { Ready, Running, Finished, Replaying }
 
         /// <summary>Raised for every shot. A null hitbox is a miss.</summary>
         public event Action<Hitbox, ShotGrade> ShotLanded;
+        public event Action Restarted;
 
         public PlayerController player;
         public Ghost ghost;
@@ -21,12 +23,22 @@ namespace Flickstep
 
         Enemy[] enemies = Array.Empty<Enemy>();
         int lastOrder;
+        Enemy here;
         int headHits, bodyHits, targetHits;
 
         public RunState State { get; private set; }
         public float RunTime { get; private set; }
+        public IReadOnlyList<Enemy> Enemies => enemies;
+        public bool IsClockRunning => State is RunState.Running or RunState.Replaying;
         /// <summary>Null until a run has been finished.</summary>
         public RunRecord Best { get; private set; }
+        /// <summary>A run picked from the leaderboard to race against. Null to race the best one.</summary>
+        public RunRecord Rival { get; private set; }
+        /// <summary>Whose ghost is running. Null on the very first run.</summary>
+        public RunRecord Opponent => Rival ?? Best;
+        /// <summary>The run that was just finished.</summary>
+        public RunRecord Last { get; private set; }
+        public bool IsNewBest => Last != null && Last == Best;
         /// <summary>Finished time minus the ghost's. Null if there was no ghost to race.</summary>
         public float? GapToGhost { get; private set; }
         public float HeadshotRate => headHits + bodyHits == 0 ? 0f : headHits / (float)(headHits + bodyHits);
@@ -36,6 +48,10 @@ namespace Flickstep
         public float BullseyeRate => targetHits == 0 ? 0f : Bullseyes / (float)targetHits;
         /// <summary>While true, the restart key types a letter instead.</summary>
         public bool IsEnteringName { get; set; }
+        /// <summary>True while a page covers the game.</summary>
+        public bool IsMenuOpen { get; set; }
+        /// <summary>Every target hit in this run, for the chart.</summary>
+        public List<RoutePoint> Route { get; private set; } = new();
 
         void Awake()
         {
@@ -52,7 +68,7 @@ namespace Flickstep
 
         void Update()
         {
-            if (State == RunState.Running) RunTime += Time.deltaTime;
+            if (IsClockRunning) RunTime += Time.deltaTime;
         }
 
         /// <summary>The first shot of a run starts the clock, hit or miss.</summary>
@@ -84,12 +100,14 @@ namespace Flickstep
                     break;
                 case HitKind.Target:
                     ghost.AddSample();
+                    Route.Add(new RoutePoint { time = RunTime, order = box.enemy.order, grade = grade });
                     bool bullseye = grade == ShotGrade.Perfect;
                     targetHits++;
                     if (bullseye) Bullseyes++;
                     sounds.Zip(bullseye);
                     break;
                 case HitKind.Finish:
+                    Route.Add(new RoutePoint { time = RunTime, order = Course.FinishOrder, grade = grade });
                     Finish();
                     break;
             }
@@ -99,32 +117,76 @@ namespace Flickstep
         {
             ghost.AddSample();
             effects.ClearParticles();
-            // Going backwards brings back everything ahead, so nobody can get stuck.
+            here = spot;
+            // Skipped enemies stay where they are, but shooting them would only lead backwards.
             foreach (Enemy enemy in enemies)
-                if (enemy.order > spot.order) enemy.ReviveIfCleared();
+                if (enemy.order < spot.order) enemy.Pass();
 
             finishTarget.SetActive(spot.order == lastOrder);
         }
 
+        /// <summary>Where the player should be looking: an open target, the finish, or the next enemy on the route.</summary>
+        public bool TryGetNext(out Vector3 point)
+        {
+            point = Vector3.zero;
+            foreach (Enemy enemy in enemies)
+            {
+                if (!enemy.IsTargetUp) continue;
+                point = enemy.target.position;
+                return true;
+            }
+            // During a zip, that is already the enemy after the one being zipped to.
+            Enemy from = player.ZipSpot != null ? player.ZipSpot : here;
+            int order = from == null ? 0 : from.order;
+            if (order == lastOrder)
+            {
+                point = finishTarget.transform.position;
+                return true;
+            }
+            int atLeast = from != null && from.IsShortcut ? from.exitOrder : order + 1;
+            Enemy next = null;
+            foreach (Enemy enemy in enemies)
+                if (!enemy.IsShortcut && enemy.order >= atLeast && (next == null || enemy.order < next.order)) next = enemy;
+            if (next == null) return false;
+            point = next.head.position;
+            return true;
+        }
+
         void Finish()
         {
-            if (State != RunState.Running) return;
-            State = RunState.Finished;
+            if (!IsClockRunning) return;
             sounds.Finish();
             finishTarget.SetActive(false);
+            // A replay must not count as a run.
+            if (State == RunState.Replaying) return;
+            State = RunState.Finished;
 
-            RunRecord record = ghost.EndRun();
-            GapToGhost = Best == null ? null : record.time - Best.time;
-            if (Best != null && record.time >= Best.time) return;
-            Best = record;
+            Last = ghost.EndRun();
+            GapToGhost = Opponent == null ? null : Last.time - Opponent.time;
+            if (Best != null && Last.time >= Best.time) return;
+            Best = Last;
             Best.SaveBest();
         }
+
+        /// <summary>Starts over with this run as the ghost.</summary>
+        public void Race(RunRecord rival)
+        {
+            Rival = rival;
+            Restart();
+        }
+
+        /// <summary>Starts the clock with nobody at the controls. <see cref="ReplayView"/> does the rest.</summary>
+        public void BeginReplay() => State = RunState.Replaying;
 
         public void Restart()
         {
             State = RunState.Ready;
             RunTime = 0f;
+            here = null;
+            Last = null;
             headHits = bodyHits = targetHits = Shots = Bullseyes = 0;
+            // A new list, because the old one may have been saved to the leaderboard.
+            Route = new List<RoutePoint>();
             IsEnteringName = false;
             effects.ClearAll();
             GapToGhost = null;
@@ -133,6 +195,7 @@ namespace Flickstep
             player.ResetToStart();
             foreach (Enemy enemy in enemies) enemy.ResetForRun();
             ghost.BeginRun();
+            Restarted?.Invoke();
         }
     }
 }

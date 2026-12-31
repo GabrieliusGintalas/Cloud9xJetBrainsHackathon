@@ -13,6 +13,12 @@ namespace Flickstep.EditorTools
         static readonly Color FieldColor = new(0.10f, 0.14f, 0.21f, 1f);
         static readonly Vector2 TopLeft = new(0f, 1f), TopRight = new(1f, 1f), Top = new(0.5f, 1f), Center = new(0.5f, 0.5f), Bottom = new(0.5f, 0f), Left = new(0f, 0.5f);
 
+        /// <summary>In the same order as ShotGrade. The pop-up text and the charts share them.</summary>
+        static readonly Color[] GradeColors = { Art.Hex("FF5A4D"), Color.white, Art.Cyan };
+
+        public const string LogoPath = "Assets/Brand/C9_Stacked_Mono_White.png";
+        const string Disclaimer = "FAN-MADE HACKATHON PROJECT.  NOT OWNED OR ENDORSED BY CLOUD9 OR JETBRAINS.";
+
         static Font bold, plain;
 
         static void LoadFonts()
@@ -29,12 +35,53 @@ namespace Flickstep.EditorTools
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 1f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             var events = new GameObject("Event System", typeof(EventSystem));
             var inputModule = events.AddComponent<InputSystemUIInputModule>();
 
             BuildPlaying(canvasObject, run, player);
             BuildFinish(canvasObject, run, player, inputModule);
+            BuildReplay(canvasObject, run, player);
+        }
+
+        /// <summary>Looks like the viewfinder of a camera that is recording.</summary>
+        static void BuildReplay(GameObject canvas, RunManager run, PlayerController player)
+        {
+            var replay = canvas.AddComponent<ReplayView>();
+            replay.run = run;
+            replay.player = player;
+            replay.screen = canvas.GetComponent<FinishScreen>();
+            RectTransform frame = Group("Replay", canvas.transform);
+            replay.frame = frame.gameObject;
+
+            const float margin = 56f, length = 92f, width = 7f;
+            foreach (Vector2 corner in new[] { Vector2.zero, Vector2.one, TopLeft, new Vector2(1f, 0f) })
+            {
+                Vector2 inset = (Vector2.one - corner * 2f) * margin;
+                Box("Corner", frame, corner, inset, new Vector2(length, width), Color.white);
+                Box("Corner", frame, corner, inset, new Vector2(width, length), Color.white);
+            }
+
+            Image dot = Box("Record Dot", frame, TopLeft, new Vector2(100f, -103f), Vector2.one * 38f, Art.Red);
+            dot.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+            replay.recordDot = dot;
+            Text rec = Label("REC", frame, TopLeft, new Vector2(152f, -92f), new Vector2(200f, 60f), 60, TextAnchor.MiddleLeft, bold, Art.Red);
+            rec.text = "REC";
+            Shade(rec);
+
+            replay.timecode = Clock(frame);
+            var clock = (RectTransform)replay.timecode.transform;
+            clock.pivot = Vector2.one;
+            clock.localScale = Vector3.one * 0.6f;
+            clock.anchoredPosition = new Vector2(-72f, -72f);
+
+            replay.caption = Label("Caption", frame, Bottom, new Vector2(0f, 128f), new Vector2(1200f, 60f), 50, TextAnchor.MiddleCenter, bold, Color.white);
+            Shade(replay.caption);
+            Text play = Label("Play", frame, Bottom, new Vector2(0f, 80f), new Vector2(1200f, 44f), 34, TextAnchor.MiddleCenter, plain, Color.white);
+            play.text = "PRESS ANYTHING TO PLAY";
+            Shade(play);
+            Dot("Crosshair", frame, 7f, Color.white);
+            frame.gameObject.SetActive(false);
         }
 
         static void BuildPlaying(GameObject canvas, RunManager run, PlayerController player)
@@ -45,39 +92,49 @@ namespace Flickstep.EditorTools
             RectTransform playing = Group("Playing", canvas.transform);
             hud.playing = playing.gameObject;
 
-            hud.mouseControls = Controls("Mouse Controls", playing, ("MOUSE", "LOOK"), ("CLICK", "SHOOT"), ("R", "RESTART"));
-            hud.gamepadControls = Controls("Gamepad Controls", playing, ("R STICK", "LOOK"), ("RT", "SHOOT"), ("MENU", "RESTART"));
+            hud.mouseControls = Controls("Mouse Controls", playing, ("MOUSE", "LOOK"), ("CLICK", "SHOOT"), ("R", "RESTART"), ("TAB", "SCORES"));
+            hud.gamepadControls = Controls("Gamepad Controls", playing, ("R STICK", "LOOK"), ("RT", "SHOOT"), ("MENU", "RESTART"), ("VIEW", "SCORES"));
             hud.gamepadControls.SetActive(false);
 
             hud.clock = Clock(playing);
             hud.bestTime = Label("Best Time", playing, TopRight, new Vector2(-44f, -138f), new Vector2(500f, 44f), 38, TextAnchor.UpperRight, plain, Color.white);
             Shade(hud.bestTime);
+            hud.rivalTime = Label("Rival Time", playing, TopRight, new Vector2(-44f, -184f), new Vector2(700f, 40f), 32, TextAnchor.UpperRight, bold, Art.Cyan);
+            hud.rivalTime.text = "";
+            Shade(hud.rivalTime);
+
+            var arrow = new GameObject("Guide Arrow", typeof(RectTransform)).AddComponent<GuideArrow>();
+            Place(arrow.rectTransform, playing, Center, Vector2.zero, Vector2.one * 48f);
+            arrow.raycastTarget = false;
+            arrow.color = Art.Red;
+            arrow.run = run;
+            arrow.view = player.GetComponent<Camera>();
 
             Image hint = Box("Hint", playing, Bottom, new Vector2(0f, 96f), new Vector2(700f, 68f), PanelColor);
             Box("Accent", hint.transform, Left, Vector2.zero, new Vector2(8f, 68f), Art.Cyan);
             Label("Text", hint.transform, Center, Vector2.zero, new Vector2(680f, 68f), 38, TextAnchor.MiddleCenter, bold, Color.white).text =
                 "SHOOT THE HEAD.  HIT THE BULLSEYE.  ZIP.";
             hud.hint = hint.gameObject;
+            Text disclaimer = Label("Disclaimer", hint.transform, Bottom, new Vector2(0f, -56f), new Vector2(1400f, 30f), 24, TextAnchor.MiddleCenter, plain, Color.white);
+            disclaimer.text = Disclaimer;
+            Shade(disclaimer);
 
-            hud.crosshair = Group("Crosshair", playing).gameObject.AddComponent<CanvasGroup>();
-            Dot("Outline", hud.crosshair.transform, 11f, Art.Ink);
-            Dot("Dot", hud.crosshair.transform, 7f, Color.white);
+            Dot("Crosshair", playing, 7f, Color.white);
 
-            hud.hitMark = Group("Hit Mark", playing).gameObject.AddComponent<CanvasGroup>();
-            hud.hitMark.alpha = 0f;
-            hud.hitMarkBars = new Graphic[4];
-            for (int i = 0; i < 4; i++)
-            {
-                float angle = 45f + 90f * i;
-                Image bar = Box($"Bar {i + 1}", hud.hitMark.transform, Center, Quaternion.Euler(0f, 0f, angle) * Vector2.right * 22f, new Vector2(18f, 5f), Color.white);
-                bar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
-                bar.gameObject.AddComponent<Outline>().effectColor = Art.Ink;
-                hud.hitMarkBars[i] = bar;
-            }
-            hud.headshotColor = Art.Red;
-            hud.callout = Label("Callout", playing, Center, new Vector2(0f, -190f), new Vector2(400f, 70f), 60, TextAnchor.MiddleCenter, bold, Art.Cyan);
+            var burst = new GameObject("Headshot Burst", typeof(RectTransform)).AddComponent<BurstGraphic>();
+            Place(burst.rectTransform, playing, Center, new Vector2(0f, -200f), new Vector2(480f, 190f));
+            burst.raycastTarget = false;
+            burst.color = Art.Hex("FFF1D0");
+            burst.edgeColor = Art.Hex("FF5A1F");
+            hud.burst = burst;
+            hud.callout = Label("Callout", playing, Center, new Vector2(0f, -200f), new Vector2(400f, 70f), 60, TextAnchor.MiddleCenter, bold, Art.Cyan);
             hud.callout.text = "";
-            hud.gradeColors = new[] { Art.Muted, Color.white, Art.Cyan };
+            hud.gradeColors = GradeColors;
+            hud.headshotColor = Art.Hex("A3000F");
+            hud.calloutOutline = hud.callout.gameObject.AddComponent<Outline>();
+            hud.calloutOutline.effectColor = Art.Hex("FFF1D0");
+            hud.calloutOutline.effectDistance = new Vector2(2.5f, -2.5f);
+            hud.calloutOutline.enabled = false;
             Shade(hud.callout);
         }
 
@@ -124,8 +181,10 @@ namespace Flickstep.EditorTools
             screen.behindColor = Art.Muted;
 
             // First page: this run, then the name.
-            Transform page = Panel("Result", canvas.transform, new Vector2(920f, 820f));
-            screen.resultPage = page.gameObject;
+            Transform page = SplitPanel("Result", canvas.transform, new Vector2(1720f, 820f), 900f, out Transform right);
+            screen.resultPage = page.parent.gameObject;
+            Label("Title", right, Top, new Vector2(0f, -48f), new Vector2(720f, 50f), 44, TextAnchor.MiddleLeft, bold, Color.white).text = "YOUR RUN";
+            screen.resultChart = Chart(right, 500f);
             screen.title = Label("Title", page, Top, new Vector2(0f, -44f), new Vector2(860f, 60f), 54, TextAnchor.MiddleCenter, bold, Art.Cyan);
             screen.resultTime = Label("Time", page, Top, new Vector2(0f, -96f), new Vector2(860f, 190f), 190, TextAnchor.MiddleCenter, bold, Color.white);
             screen.gap = Label("Gap", page, Top, new Vector2(0f, -286f), new Vector2(860f, 44f), 38, TextAnchor.MiddleCenter, plain, Art.Cyan);
@@ -142,8 +201,11 @@ namespace Flickstep.EditorTools
             screen.entryHelp = Label("Help", page, Top, new Vector2(0f, -744f), new Vector2(860f, 34f), 26, TextAnchor.MiddleCenter, plain, Art.Muted);
 
             // Second page: the leaderboard.
-            page = Panel("Leaderboard", canvas.transform, new Vector2(1000f, 960f));
-            screen.leaderboardPage = page.gameObject;
+            page = SplitPanel("Leaderboard", canvas.transform, new Vector2(1780f, 960f), 960f, out right);
+            screen.leaderboardPage = page.parent.gameObject;
+            screen.compareTitle = Label("Compare Title", right, Top, new Vector2(0f, -48f), new Vector2(720f, 50f), 44, TextAnchor.MiddleLeft, bold, Color.white);
+            screen.compareHelp = Label("Compare Help", right, Top, new Vector2(0f, -48f), new Vector2(720f, 50f), 26, TextAnchor.MiddleRight, plain, Art.Muted);
+            screen.compareChart = Chart(right, 620f);
             Label("Title", page, Top, new Vector2(0f, -34f), new Vector2(900f, 84f), 80, TextAnchor.MiddleLeft, bold, Color.white).text = "LEADERBOARD";
             screen.yourRun = Label("Your Run", page, Top, new Vector2(0f, -120f), new Vector2(900f, 48f), 40, TextAnchor.MiddleLeft, bold, Art.Cyan);
 
@@ -159,6 +221,15 @@ namespace Flickstep.EditorTools
                 GameObject item = Row(page, $"Row {i + 1}", top - 38f - i * 60f, 54f, 38, plain, Color.white, out Image background, out rank, out playerName, out time, out shots);
                 var row = item.AddComponent<LeaderboardRow>();
                 row.background = background;
+                background.raycastTarget = true;
+                row.button = item.AddComponent<Button>();
+                row.button.navigation = new Navigation { mode = Navigation.Mode.None };
+                ColorBlock colors = row.button.colors;
+                colors.highlightedColor = new Color(0.8f, 0.8f, 0.8f);
+                colors.disabledColor = Color.white;
+                row.button.colors = colors;
+                row.selection = Box("Selection", item.transform, Left, Vector2.zero, new Vector2(8f, 54f), Color.white).gameObject;
+                row.selection.SetActive(false);
                 row.rank = rank;
                 row.playerName = playerName;
                 row.time = time;
@@ -167,10 +238,73 @@ namespace Flickstep.EditorTools
                 row.highlightColor = new Color(0f, 0.45f, 0.68f, 1f);
                 screen.rows[i] = row;
             }
-            screen.runAgain = ButtonBox("Run Again", page, new Vector2(0f, -852f), new Vector2(420f, 74f), Art.Cyan, Art.Ink, "RUN AGAIN  [R]", out screen.runAgainLabel);
+            screen.runAgain = ButtonBox("Run Again", page, new Vector2(-250f, -852f), new Vector2(400f, 74f), Art.Cyan, Art.Ink, "RUN AGAIN  [R]", out screen.runAgainLabel);
+            screen.race = ButtonBox("Race", page, new Vector2(210f, -852f), new Vector2(480f, 74f), FieldColor, Color.white, "RACE", out screen.raceLabel);
 
+            foreach (GameObject shown in new[] { screen.resultPage, screen.leaderboardPage })
+                Label("Disclaimer", shown.transform, Bottom, new Vector2(0f, 6f), new Vector2(1400f, 24f), 20, TextAnchor.MiddleCenter, plain, Art.Muted).text = Disclaimer;
             screen.resultPage.SetActive(false);
             screen.leaderboardPage.SetActive(false);
+        }
+
+        /// <summary>A panel in two parts: the numbers on the left and a chart on the right. Returns the left part.</summary>
+        static Transform SplitPanel(string name, Transform canvas, Vector2 size, float leftWidth, out Transform right)
+        {
+            Transform panel = Panel(name, canvas, size);
+            Transform left = Box("Left", panel, Left, Vector2.zero, new Vector2(leftWidth, size.y), Color.clear).transform;
+            right = Box("Right", panel, new Vector2(1f, 0.5f), Vector2.zero, new Vector2(size.x - leftWidth, size.y), Color.clear).transform;
+            return left;
+        }
+
+        /// <summary>Sits under a page title, with room for labels on the left and below.</summary>
+        static RunChart Chart(Transform parent, float height)
+        {
+            string[] names = { "HIT", "CLEAN", "PERFECT" };
+            const float legendY = -112f;
+            for (int i = 0; i < 4; i++)
+            {
+                // Best first, then the shortcut shape.
+                bool shortcut = i == 3;
+                float x = -350f + i * 160f;
+                RectTransform mark = Box("Key", parent, Top, new Vector2(x, legendY - 9f), Vector2.one * 14f, shortcut ? Art.Muted : GradeColors[2 - i]).rectTransform;
+                mark.pivot = Center;
+                if (shortcut) mark.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                else mark.GetComponent<Image>().sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+                Text key = Label("Key Label", parent, Top, new Vector2(x + 76f, legendY), new Vector2(120f, 18f), 26, TextAnchor.MiddleLeft, plain, Art.Paper);
+                key.text = shortcut ? "SHORTCUT" : names[2 - i];
+            }
+
+            var area = new GameObject("Chart", typeof(RectTransform));
+            var chart = area.AddComponent<RunChart>();
+            Place(chart.rectTransform, parent, Top, new Vector2(58f, -164f), new Vector2(610f, height));
+            chart.raycastTarget = false;
+            chart.gradeColors = GradeColors;
+            chart.lineColor = new Color(0.75f, 0.82f, 0.9f);
+            chart.otherLineColor = new Color(0.36f, 0.43f, 0.52f);
+            chart.gridColor = new Color(0.16f, 0.21f, 0.29f);
+            chart.surfaceColor = new Color(PanelColor.r, PanelColor.g, PanelColor.b, 1f);
+            chart.sectionLabels = new Text[Course.Sections.Length];
+            for (int i = 0; i < chart.sectionLabels.Length; i++)
+            {
+                chart.sectionLabels[i] = Label($"Section {i + 1}", area.transform, new Vector2(1f, 0.5f), Vector2.zero, new Vector2(110f, 30f), 20, TextAnchor.MiddleRight, plain, Art.Muted);
+                chart.sectionLabels[i].text = Course.Sections[i].name;
+            }
+            chart.timeLabels = new Text[7];
+            for (int i = 0; i < chart.timeLabels.Length; i++)
+                chart.timeLabels[i] = Label($"Time {i + 1}", area.transform, Top, Vector2.zero, new Vector2(80f, 30f), 24, TextAnchor.UpperCenter, plain, Art.Muted);
+            chart.lineName = LineName("Line Name", 60f, Color.white, chart.lineColor);
+            chart.otherLineName = LineName("Other Line Name", 22f, Art.Muted, chart.otherLineColor);
+            chart.readout = Label("Readout", parent, Top, new Vector2(0f, -164f - height - 48f), new Vector2(720f, 68f), 26, TextAnchor.UpperLeft, plain, Art.Paper);
+            chart.readout.horizontalOverflow = HorizontalWrapMode.Wrap;
+            return chart;
+
+            // Bottom right is always empty, since every run ends at the top.
+            Text LineName(string name, float y, Color color, Color line)
+            {
+                Text label = Label(name, area.transform, new Vector2(1f, 0f), new Vector2(-10f, y), new Vector2(170f, 34f), 28, TextAnchor.MiddleLeft, bold, color);
+                Box("Line", label.transform, Left, new Vector2(-48f, 0f), new Vector2(36f, 4f), line);
+                return label;
+            }
         }
 
         static GameObject Row(Transform parent, string name, float y, float height, int size, Font font, Color color,
@@ -220,8 +354,10 @@ namespace Flickstep.EditorTools
         }
 
         /// <summary>A section number and name, painted on a wall that faces the start.</summary>
-        public static void Sign(Transform parent, Vector3 position, string number, string name, float height)
+        public static void Sign(Transform parent, Vector3 position, int section, float height)
         {
+            string number = section.ToString("00");
+            string name = Course.Sections[section - 1].name;
             LoadFonts();
             var sign = new GameObject($"Sign {number}", typeof(Canvas));
             sign.transform.SetParent(parent, false);
@@ -232,6 +368,20 @@ namespace Flickstep.EditorTools
             sign.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             Label("Number", rect, Top, Vector2.zero, new Vector2(600f, 210f), 230, TextAnchor.MiddleCenter, bold, Color.white).text = number;
             Label("Name", rect, Bottom, Vector2.zero, new Vector2(600f, 80f), 70, TextAnchor.MiddleCenter, bold, Art.Cyan).text = name;
+        }
+
+        /// <summary>Always the original file in its original proportions, and unlit so its color never changes.</summary>
+        public static void Logo(Transform parent, Vector3 position, float width)
+        {
+            var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(LogoPath);
+            var logo = new GameObject("Cloud9 Logo", typeof(Canvas));
+            logo.transform.SetParent(parent, false);
+            logo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            var rect = (RectTransform)logo.transform;
+            rect.position = position;
+            rect.sizeDelta = sprite.rect.size;
+            rect.localScale = Vector3.one * (width / sprite.rect.width);
+            Box("Image", rect, Center, Vector2.zero, sprite.rect.size, Color.white).sprite = sprite;
         }
 
         // ---------------------------------------------------------------- Pieces

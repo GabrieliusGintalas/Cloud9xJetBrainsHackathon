@@ -27,10 +27,10 @@ Material:
     m_Floats: []
     m_Colors:
     - _Color0: {r: 0.039215688, g: 0.05882353, b: 0.101960786, a: 1}
-    - _Color1: {r: 1, g: 1, b: 1, a: 1}
+    - _Color1: {r: 1.6, g: 1.4117647, b: 0, a: 1.6}
     - _Color2: {r: 0.039215688, g: 0.05882353, b: 0.101960786, a: 1}
-    - _Color3: {r: 1, g: 1, b: 1, a: 1}
+    - _Color3: {r: 1.6, g: 1.4117647, b: 0, a: 1.6}
     - _Color4: {r: 0, g: 0.7847059, b: 1.0778431, a: 1.15}
-    - _Edges: {r: 0.9, g: 0.62, b: 0.54, a: 0.36}
+    - _Edges: {r: 0.91, g: 0.62, b: 0.53, a: 0.18}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

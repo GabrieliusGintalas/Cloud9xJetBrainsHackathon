@@ -46,6 +46,14 @@ namespace Flickstep.Tests
         public IEnumerator ProFinishesWithShortcuts() =>
             Play("Pro", reaction: 0.18f, flickBase: 0.07f, flickPerBit: 0.075f, steadyError: 0.1f, flickError: 0.012f, limit: 60f, shortcuts: true);
 
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ProFinishesWithoutShortcuts() =>
+            Play("Pro, main route", reaction: 0.18f, flickBase: 0.07f, flickPerBit: 0.075f, steadyError: 0.1f, flickError: 0.012f, limit: 70f, shortcuts: false);
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator RegularPlayerCanTryShortcuts() =>
+            Play("Regular, shortcuts", reaction: 0.28f, flickBase: 0.1f, flickPerBit: 0.11f, steadyError: 0.17f, flickError: 0.022f, limit: 90f, shortcuts: true);
+
         static IEnumerator Play(string name, float reaction, float flickBase, float flickPerBit, float steadyError, float flickError, float limit, bool shortcuts)
         {
             const int runs = 4;
@@ -58,29 +66,30 @@ namespace Flickstep.Tests
                 var run = Object.FindAnyObjectByType<RunManager>();
                 PlayerController player = run.player;
                 var route = Object.FindObjectsByType<Enemy>(FindObjectsSortMode.None).OrderBy(e => e.order)
-                    .Where(e => shortcuts ? !(e.order is >= 150 and <= 200 or >= 250 and <= 290) : e.order % 10 == 0).ToArray();
-                int retries = 0;
+                    .ToArray();
+                route = route.Where(e => shortcuts ? !route.Any(s => s.IsShortcut && e.order > s.order && e.order < s.exitOrder) : !e.IsShortcut).ToArray();
                 float yaw = 0f, pitch = 0f;
 
                 foreach (Enemy enemy in route)
                 {
-                    while (!player.IsZipping)
+                    bool done = false;
+                    while (!done)
                     {
-                        while (!enemy.IsStanding) yield return null;
+                        Assert.IsTrue(enemy.IsStanding, $"{enemy.name} was already passed");
                         while (enemy.IsStanding) yield return FlickAndShoot(() => enemy.head.position, 0.25f, () => enemy.IsStanding);
-                        while (enemy.IsTargetUp && !player.IsZipping)
-                            yield return FlickAndShoot(() => enemy.target.position, enemy.targetRadius * enemy.target.localScale.x * 0.6f, () => enemy.IsTargetUp);
-                        if (!player.IsZipping) retries++;
+                        while (enemy.IsTargetUp)
+                            yield return FlickAndShoot(() => enemy.target.position, enemy.targetRadius * enemy.target.localScale.x * 0.5f, () => enemy.IsTargetUp);
+                        done = player.IsZipping;
                         Assert.Less(run.RunTime, 300f, $"{name} is stuck at {enemy.name}");
                     }
-                    while (player.IsZipping) yield return null;
+                    // No waiting here: like a person, the bot turns toward the next enemy during the zip.
                 }
                 while (run.State == RunManager.RunState.Running)
                     yield return FlickAndShoot(() => run.finishTarget.transform.position, 2.6f, () => run.State == RunManager.RunState.Running);
 
                 times[seed] = run.RunTime;
                 Debug.Log($"PLAYTEST {name} run {seed + 1}: {run.RunTime:0.0} s, {run.Shots} shots, " +
-                          $"{run.HeadshotRate * 100f:0}% headshots, {run.BullseyeRate * 100f:0}% bullseyes, {retries} targets timed out");
+                          $"{run.HeadshotRate * 100f:0}% headshots, {run.BullseyeRate * 100f:0}% bullseyes");
 
                 IEnumerator FlickAndShoot(System.Func<Vector3> aim, float radius, System.Func<bool> stillThere)
                 {
@@ -94,12 +103,12 @@ namespace Flickstep.Tests
                     Vector2 miss = new Vector2(Gaussian(), Gaussian()) * error;
 
                     float fromYaw = yaw, fromPitch = pitch;
-                    for (float t = 0f; t < duration; t += Time.deltaTime)
+                    for (float t = 0f; t < duration || player.IsZipping; t += Time.deltaTime)
                     {
                         if (!stillThere()) yield break;
                         // Keeps tracking a moving head, about as well as it can hold still.
                         goal = Angles(aim());
-                        float eased = Mathf.SmoothStep(0f, 1f, t / duration);
+                        float eased = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / duration));
                         yaw = Mathf.LerpAngle(fromYaw, goal.x + miss.x, eased);
                         pitch = Mathf.Lerp(fromPitch, goal.y + miss.y, eased);
                         player.SetLook(yaw, pitch);

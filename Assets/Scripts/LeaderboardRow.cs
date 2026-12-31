@@ -7,10 +7,14 @@ namespace Flickstep
     {
         public Image background;
         public Text rank, playerName, time, shots;
+        public Button button;
+        [Tooltip("Marks the run shown in the chart.")]
+        public GameObject selection;
         public Color normalColor, highlightColor;
 
         public void Show(int index, LeaderboardEntry entry, bool highlighted)
         {
+            button.interactable = entry != null;
             background.color = highlighted ? highlightColor : normalColor;
             rank.text = (index + 1).ToString();
             playerName.text = entry?.name ?? "--";

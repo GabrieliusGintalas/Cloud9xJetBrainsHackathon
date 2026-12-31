@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -18,9 +19,6 @@ namespace Flickstep.EditorTools
         const string TuningPath = "Assets/GameTuning.asset";
         const string LookPath = "Assets/Settings/FlickstepLook.asset";
         const int TargetSeed = 2027;
-
-        /// <summary>Optional routes, as pairs of enemy orders. The main route uses the tens.</summary>
-        public static readonly (int from, int to)[] Shortcuts = { (140, 145), (145, 205), (205, 210), (240, 245), (245, 300) };
 
         static GameTuning tuning;
         static GameObject enemyPrefab;
@@ -79,161 +77,175 @@ namespace Flickstep.EditorTools
 
         // ---------------------------------------------------------------- Layout
         // Z is forward from the start, Y is the height of the platform top.
-        // Walls hide later heads, so whole sections cannot be skipped by accident.
-        // Orders go up in tens to leave room for the long shots in between.
+        // The route always moves forward in easy bends. Every bend goes around a blocker, so each spot shows the next
+        // enemy and nothing after it. Orders go up in tens. A runner's order sits just after the spot its shortcut starts from.
 
         static void BuildRooftop()
         {
             Platform("Rooftop", 0f, 0f, 14f, 15.5f, 42f);
-            Stander(10, 0f, 0f, 8f);
-            Stander(20, 0f, 0f, 16f);
-            Stander(30, 0f, 0f, 24f);
-            Stander(40, 4f, 0f, 31f);
-            Wall("Rooftop block", 2f, 5f, 0f, 4f, 20f, 22f);
-            Wall("Rooftop gate left", -7f, 1.6f, 0f, 13f, 34f, 35f);
-            Wall("Rooftop gate right", 5.6f, 20f, 0f, 13f, 34f, 35f);
-            Wall("Rooftop gate top", 1.6f, 5.6f, 4.3f, 13f, 34f, 35f, false);
-            HudBuilder.Sign(decor, new Vector3(-2.7f, 7.6f, 33.9f), "01", "ROOFTOP", 6f);
+            Stander(10, 0f, 0f, 9f);
+            Stander(20, -4.5f, 0f, 18f);
+            Stander(30, 3f, 0f, 28f);
+            Panel("Rooftop panel 1", -3.4f, -2.6f, 0f, 2.6f, 9.7f, 12.7f);
+            Panel("Rooftop panel 2", -0.3f, 2.7f, 0f, 3.8f, 12.1f, 12.9f);
+            Wall("Rooftop gantry", -7.2f, -1f, 3.2f, 5.6f, 16.2f, 16.8f);
+            Panel("Rooftop gantry leg 1", -7.2f, -6.9f, 0f, 3.2f, 16.3f, 16.7f);
+            Panel("Rooftop gantry leg 2", -1.3f, -1f, 0f, 3.2f, 16.3f, 16.7f);
+            Window("Rooftop gate left", -18f, 3.7f, 0f, 13f, 34f, 35f, -13.6f, -5.4f, 5.4f, 10.4f);
+            Wall("Rooftop gate right", 7.2f, 18f, 0f, 13f, 34f, 35f);
+            Wall("Rooftop gate top", 3.4f, 7.2f, 7f, 13f, 34f, 35f, false);
+            HudBuilder.Sign(decor, new Vector3(9.8f, 7.6f, 33.9f), 1, 5.5f);
+            Banner(14.8f, 7.6f, 34f, 5f);
+            Model("AirCon", -6.4f, 0f, 3f, 90f);
+            Model("AirCon", 6.4f, 0f, 22f, -90f);
+            Model("WaterTank", -5.9f, 0f, 10f, 0f);
+            Model("Dish", 6.2f, 0f, 2.5f, 200f);
+            Model("Antenna", 6.9f, 0f, 7f, 30f);
 
-            AirCon(-5.6f, 0f, 3f, 90f);
-            AirCon(-5.6f, 0f, 10f, 90f);
-            AirCon(5.8f, 0f, 13f, -90f);
-            Prop("Props/SM_Prop_WaterTank_01", -5.4f, 0f, 19f, 90f, 1.2f, new Vector3(1.84f, 4.18f, 2.24f));
-            Prop("Props/SM_Prop_Satellite_Dish_01", 5.8f, 0f, 5f, 200f, 1.6f, new Vector3(1.21f, 1.54f, 0.98f));
-            Prop("Props/SM_Prop_Aerial_01", -6f, 0f, 27f, 30f, 2f, new Vector3(0.3f, 1.97f, 0.3f));
+            // Shortcut: over the gate and down onto the server stacks.
+            Runner(25, 60, -12f, 8f, 42f, 0f, 0.15f);
         }
 
         static void BuildServerStacks()
         {
-            Platform("Ledge 1", -1.5f, 3f, 45f, 19f, 8f);
-            Platform("Ledge 2", -2.5f, 6.5f, 56f, 11f, 5f);
-            Platform("Ledge 3", 7.5f, 10f, 66.5f, 13f, 12f);
-            Stander(50, 0f, 3f, 42f);
-            Stander(60, -8f, 3f, 46f);
-            Stander(70, -4f, 6.5f, 55f);
-            Stander(80, 4f, 10f, 62f);
-            Stander(90, 10f, 10f, 68f);
-            Rack("Rack 1", -3f, 8f, 3f, 9.6f, 45f, 46f);
-            Rack("Rack 2", -0.2f, 3f, 6.5f, 14f, 56f, 57f);
-            Rack("Rack 3", -11f, -9.6f, 3f, 7f, 48f, 48.8f);
-            Rack("Rack 4", -8f, -6.6f, 6.5f, 10f, 57.4f, 58.2f);
-            HudBuilder.Sign(decor, new Vector3(5.6f, 6.9f, 44.8f), "02", "SERVER STACKS", 3f);
-            Column(-7f, 1.5f, 45f);
-            Column(5f, 1.5f, 45f);
-            Column(-2.5f, 5f, 56f);
-            Column(7.5f, 8.5f, 66.5f, 3f);
+            Platform("Ledge 1", 1f, 3f, 46.5f, 17f, 11f);
+            Platform("Ledge 2", 0f, 7f, 55.5f, 14f, 6f);
+            Platform("Ledge 3", 1.5f, 10f, 66.5f, 17f, 11f);
+            Stander(40, 7f, 3f, 43f);
+            Stander(50, 0f, 7f, 55f);
+            Stander(60, 5.5f, 10f, 65f);
+            Panel("Stacks panel 1", 6.1f, 6.9f, 7f, 9.7f, 52.7f, 55.7f);
+            Panel("Stacks panel 2", 7.6f, 8.4f, 10f, 16.9f, 61.4f, 65.4f);
+            Rack("Rack 1", -6.6f, 5.4f, 10f, 17.7f, 67.1f, 67.9f);
+            Wall("Stacks wall", 10.1f, 10.9f, -20f, 12.8f, 56.2f, 66.2f);
+            HudBuilder.Sign(decor, new Vector3(-1f, 14f, 67f), 2, 4f);
+            Column(-5f, 1.5f, 47f);
+            Column(7f, 1.5f, 47f);
+            Column(0f, 5.5f, 55.5f);
+            Column(1.5f, 8.5f, 66.5f, 3f);
         }
 
         static void BuildSkybridge()
         {
-            Platform("Bridge east", 27f, 10f, 68f, 24f, 9f);
-            Platform("Bridge north", 34.25f, 10f, 82f, 9f, 18f);
-            Strafer(100, 20f, 10f, 68f, 90f, 0f);
-            Strafer(110, 27f, 10f, 68f, 90f, 0.35f);
-            Strafer(120, 34f, 10f, 68f, 90f, 0.7f);
-            Strafer(130, 34f, 10f, 80f, 0f, 0.2f);
-            Strafer(140, 34f, 10f, 88f, 0f, 0.6f);
-            Wall("Bridge wall", -8f, 29f, -2f, 25f, 73.5f, 77f);
-            Wall("Bridge side", 39.5f, 40.5f, 9f, 20f, 74f, 90f);
-            HudBuilder.Sign(decor, new Vector3(20f, 17.5f, 73.4f), "03", "SKYBRIDGE", 5f);
-            Column(18f, 8.5f, 68f, 2.5f);
-            Column(34f, 8.5f, 70f, 2.5f);
-            Column(34f, 8.5f, 88f, 2.5f);
-            for (int i = 0; i < 3; i++) LampPost(18f + i * 8f, 10f, 64f);
-            Rail(15.5f, 38.5f, 10f, 63.6f, 63.8f);
+            Platform("Bridge", 26f, 10f, 72f, 26f, 16f);
+            Strafer(70, 17f, 10f, 71.5f, 90f, 0f);
+            Strafer(80, 28f, 10f, 68.5f, 90f, 0.35f);
+            Window("Bridge wall", -20f, 29.6f, -2f, 25f, 81f, 83f, 7f, 14.8f, 12.4f, 16.6f);
+            Wall("Bridge wall right", 38.6f, 48f, -2f, 25f, 81f, 83f);
+            Platform("Bridge exit", 36f, 10f, 87.5f, 8f, 5f);
+            Strafer(90, 36f, 10f, 87.5f, 0f, 0.6f);
+            Wall("Bridge back", 13.4f, 25.4f, -20f, 15f, 61.1f, 61.9f);
+            Panel("Bridge panel", 24.9f, 29.9f, 10f, 13.1f, 78.1f, 78.9f);
+            Wall("Bridge screen 1", 9.9f, 19.9f, -20f, 17.2f, 96.1f, 96.9f);
+            Wall("Bridge screen 2", 18.9f, 22.9f, -20f, 15.9f, 94.6f, 95.4f);
+            Wall("Bridge corner", 40.8f, 43.8f, -20f, 12.7f, 88.1f, 88.9f);
+            HudBuilder.Sign(decor, new Vector3(22.4f, 18f, 80.9f), 3, 5f);
+            Banner(1.5f, 17.5f, 81f, 6f);
+            Column(18f, 8.5f, 72f, 2.5f);
+            Column(34f, 8.5f, 72f, 2.5f);
+            Column(36f, 8.5f, 87.5f, 2.5f);
+
+            // Shortcut: through the window in the bridge wall.
+            Runner(65, 90, 14f, 14f, 94f, 0f, 0.4f);
         }
 
         static void BuildStormGap()
         {
-            // Safe route: around the outside of the storm wall.
-            SafeStep(150, 45f, 9f, 98f);
-            SafeStep(160, 52f, 8f, 106f);
-            SafeStep(170, 58f, 7f, 115f);
-            SafeStep(180, 60f, 6f, 126f);
-            SafeStep(190, 54f, 5f, 137f);
-            SafeStep(200, 46f, 4f, 146f);
-            Wall("Storm wall", 30f, 54f, -20f, 27f, 110f, 134f);
-            HudBuilder.Sign(decor, new Vector3(41f, 17.5f, 109.9f), "04", "STORM GAP", 8f);
-            for (int i = 0; i < 5; i++) CloudModel(33f + i * 4.5f, 26f + i % 2 * 1.5f, 117f + i * 7 % 13, i * 40f, 0.45f, Art.StormCloud);
+            Step(100, 48f, 9f, 95.5f);
+            Step(110, 45f, 8f, 109f);
+            Step(120, 54f, 7f, 121f);
+            Step(130, 58f, 5f, 134f);
+            Wall("Storm wall 1", 41.6f, 42.4f, -20f, 13.2f, 94.6f, 104.6f);
+            Wall("Storm wall 2", 50.1f, 58f, -20f, 16f, 109.6f, 110.4f);
+            Wall("Storm wall 3", 50.5f, 54.5f, -20f, 9.6f, 124.1f, 124.9f);
+            HudBuilder.Sign(decor, new Vector3(54f, 13f, 109.5f), 4, 4f);
+            for (int i = 0; i < 5; i++) CloudModel(35f + i * 7f, -6f - i % 2 * 3f, 104f + i * 7f, i * 40f, 0.45f, Art.StormCloud);
 
-            // Shortcut: two long shots past the other side.
-            LongShot(145, 24f, 15f, 124f);
-            LongShot(205, -2f, 14f, 148f);
+            // Shortcut: straight across the gap.
+            Runner(95, 130, 30f, 13f, 114f, 0f, 0.7f);
         }
 
         static void BuildControlDeck()
         {
-            Platform("Deck", 35f, 3f, 178f, 42f, 44f);
-            Platform("Podium", 34f, 6f, 188f, 5f, 5f, 3f);
-            Stander(210, 34f, 3f, 160f);
-            Stander(220, 24f, 3f, 168f);
-            Stander(230, 46f, 3f, 174f);
-            Stander(240, 34f, 6f, 188f);
-            Wall("Deck screen", 31f, 37f, 3f, 9.5f, 177f, 179f);
-            Wall("Deck left", 15f, 16.5f, 3f, 17f, 158f, 198f);
-            Wall("Deck front", 22f, 32f, -4f, 17f, 150f, 152f);
-            HudBuilder.Sign(decor, new Vector3(34f, 6.9f, 176.9f), "05", "CONTROL DECK", 3.4f);
-            Column(24f, 1.5f, 170f, 4f);
-            Column(46f, 1.5f, 186f, 4f);
-            for (int i = 0; i < 4; i++) Rack($"Console {i + 1}", 17.6f, 19f, 3f, 6.4f, 174f + i * 5f, 175.2f + i * 5f);
-            Prop("Props/SM_Prop_Generator_Large_01", 52f, 3f, 186f, 0f, 1.1f, new Vector3(1.95f, 2.18f, 4.29f));
-            Prop("Props/SM_Prop_Light_Portable_01", 53f, 3f, 166f, -110f, 1.6f, new Vector3(1f, 2.08f, 0.87f));
-            Prop("Props/SM_Prop_Light_Portable_01", 53f, 3f, 197f, -140f, 1.6f, new Vector3(1f, 2.08f, 0.87f));
+            Platform("Deck", 36f, 3f, 173f, 42f, 46f);
+            Platform("Podium", 36f, 6f, 183f, 5f, 5f, 3f);
+            Stander(140, 47f, 3f, 158f);
+            Stander(150, 33f, 3f, 168f);
+            Stander(160, 36f, 6f, 183f);
+            Panel("Deck panel 1", 41.4f, 44.4f, 3f, 9.1f, 165.1f, 165.9f);
+            Panel("Deck panel 2", 24.6f, 34.6f, 3f, 10.5f, 184.1f, 184.9f);
+            Panel("Deck panel 3", 32.7f, 44.7f, 3f, 15.2f, 192.1f, 192.9f);
+            Wall("Deck front", 14f, 47.6f, -4f, 17f, 150f, 152f);
+            Wall("Deck gate side", 53.6f, 66f, -4f, 17f, 150f, 152f);
+            Wall("Deck gate top", 47.6f, 53.6f, 9f, 17f, 150f, 152f, false);
+            HudBuilder.Sign(decor, new Vector3(29.6f, 7f, 184f), 5, 4.5f);
+            Banner(20f, 8f, 150f, 7f);
+            Column(24f, 1.5f, 166f, 4f);
+            Column(46f, 1.5f, 182f, 4f);
+            for (int i = 0; i < 3; i++) Rack($"Console {i + 1}", 53f, 54.6f, 3f, 6.4f, 170f + i * 6f, 171.2f + i * 6f);
+            Model("Generator", 52f, 3f, 191f, 0f);
+            Model("FloodLight", 54f, 3f, 160f, -110f);
+            Model("FloodLight", 18f, 3f, 161f, 110f);
+
+            // Shortcut: high along the edge of the deck.
+            Runner(145, 180, 23f, 11f, 181f, 90f, 0.25f);
         }
 
         static void BuildRelayTowers()
         {
-            Tower(24f, 9f, 202f, 5f);
-            Tower(11f, 12f, 209f, 8f);
-            Tower(-3f, 15f, 206f, 5f);
-            Tower(-12f, 18f, 217f, 5f);
-            Tower(-3f, 21f, 230f, 8f);
-            Stander(250, 24f, 9f, 202f);
-            Strafer(260, 11f, 12f, 209f, 0f, 0.5f);
-            Stander(270, -3f, 15f, 206f);
-            Stander(280, -12f, 18f, 217f);
-            Strafer(290, -3f, 21f, 230f, 30f, 0.1f);
-            Wall("Relay wall", 4f, 14.5f, 6f, 36f, 214f, 216f);
-            HudBuilder.Sign(decor, new Vector3(9.2f, 25f, 213.9f), "06", "RELAY TOWERS", 6f);
-            Prop("Props/SM_Prop_Satellite_Dish_01", -4.6f, 15f, 204.4f, 160f, 1.4f, new Vector3(1.21f, 1.54f, 0.98f));
-            Prop("Props/SM_Prop_Aerial_01", -13.8f, 18f, 218.6f, 0f, 1.8f, new Vector3(0.3f, 1.97f, 0.3f));
+            Tower(28f, 9f, 200f, 5f, 5f);
+            Tower(13f, 12f, 209f, 5f, 8f);
+            Tower(17f, 17f, 224f, 5f, 5f);
+            Stander(170, 28f, 9f, 200f);
+            Strafer(180, 13f, 12f, 209f, 90f, 0.5f);
+            Stander(190, 17f, 17f, 224f);
+            Wall("Relay wall 1", 18.2f, 36.4f, -20f, 23.6f, 210.6f, 211.4f);
+            Wall("Relay wall 2", 9.3f, 12.3f, -20f, 20.7f, 229.6f, 230.4f);
+            HudBuilder.Sign(decor, new Vector3(24.2f, 18.5f, 210.5f), 6, 4f);
+            Model("Dish", 29.7f, 9f, 201.6f, 160f);
 
-            // Shortcut: one very long shot straight to the stage.
-            LongShot(245, 50f, 20f, 228f);
+            // Shortcut: around the last tower, straight onto the stage.
+            Runner(185, 220, 32.5f, 20.5f, 234f, 0f, 0.55f);
         }
 
         static GameObject BuildMainStage()
         {
-            Platform("Stage", 22f, 20f, 282f, 44f, 64f);
-            Platform("Stage podium", 22f, 23f, 288f, 6f, 6f, 3f);
-            Stander(300, 14f, 20f, 258f);
-            Stander(310, 30f, 20f, 264f);
-            Strafer(320, 10f, 20f, 270f, 0f, 0.3f);
-            Strafer(330, 34f, 20f, 278f, 0f, 0.8f);
-            Stander(340, 22f, 23f, 288f);
-            Column(8f, 18.5f, 270f, 5f);
-            Column(36f, 18.5f, 270f, 5f);
-            Column(22f, 18.5f, 300f, 6f);
+            Platform("Stage", 22f, 20f, 272f, 44f, 70f);
+            Platform("Stage podium", 20f, 23f, 286f, 6f, 6f, 3f);
+            Stander(200, 9f, 20f, 240f);
+            Strafer(210, 21f, 20f, 250f, 90f, 0.3f);
+            Stander(220, 14f, 20f, 263f);
+            Strafer(230, 26f, 20f, 274f, 90f, 0.8f);
+            Stander(240, 20f, 23f, 286f);
+            Panel("Stage panel 1", 18.6f, 19.4f, 20f, 22.6f, 237f, 240f);
+            Panel("Stage panel 2", 10f, 13f, 20f, 22.9f, 248.6f, 249.4f);
+            Panel("Stage panel 3", 18.5f, 30.5f, 20f, 26f, 262.1f, 262.9f);
+            Panel("Stage panel 4", 12.3f, 15.3f, 20f, 23.7f, 266.1f, 266.9f);
+            Column(8f, 18.5f, 256f, 5f);
+            Column(36f, 18.5f, 256f, 5f);
+            Column(22f, 18.5f, 294f, 6f);
 
             // The big screen that holds the finish target.
-            Wall("Screen frame", -2f, 46f, 20f, 47f, 312.4f, 314f, false);
-            Art.Box("Screen", decor, new Vector3(-0.5f, 23f, 312.1f), new Vector3(44.5f, 45.5f, 312.4f), Art.Screen);
+            Wall("Screen frame", -2f, 46f, 20f, 47f, 306.4f, 308f, false);
+            Art.Box("Screen", decor, new Vector3(-0.5f, 23f, 306.1f), new Vector3(44.5f, 45.5f, 306.4f), Art.Screen);
             for (int i = 0; i < 4; i++)
             {
                 Art.Box($"Screen edge {i + 1}", decor,
-                    i < 2 ? new Vector3(-0.5f, i == 0 ? 23f : 45.3f, 311.95f) : new Vector3(i == 2 ? -0.5f : 44.3f, 23f, 311.95f),
-                    i < 2 ? new Vector3(44.5f, i == 0 ? 23.2f : 45.5f, 312.1f) : new Vector3(i == 2 ? -0.3f : 44.5f, 45.5f, 312.1f), Art.Trim, false);
+                    i < 2 ? new Vector3(-0.5f, i == 0 ? 23f : 45.3f, 305.95f) : new Vector3(i == 2 ? -0.5f : 44.3f, 23f, 305.95f),
+                    i < 2 ? new Vector3(44.5f, i == 0 ? 23.2f : 45.5f, 306.1f) : new Vector3(i == 2 ? -0.3f : 44.5f, 45.5f, 306.1f), Art.Trim, false);
             }
-            HudBuilder.Sign(decor, new Vector3(22f, 27.6f, 312f), "07", "MAIN STAGE", 6.5f);
+            HudBuilder.Sign(decor, new Vector3(22f, 27.6f, 306f), 7, 6.5f);
+            Banner(6.5f, 35f, 306.1f, 8.5f);
+            Banner(37.5f, 35f, 306.1f, 8.5f);
             foreach (float x in new[] { 3.5f, 40.5f })
             {
-                Prop("Props/SM_Prop_Stereo_Speaker_Large_01", x, 20f, 300f, 180f, 5f, new Vector3(0.42f, 0.72f, 0.49f));
-                Prop("Props/SM_Prop_Stereo_Speaker_Large_01", x, 23.6f, 300f, 180f, 5f, new Vector3(0.42f, 0.72f, 0.49f));
-                for (int i = 0; i < 4; i++) Pylon(x < 20f ? 1.2f : 42.8f, 20f, 256f + i * 13f, 7f);
+                Model("Speaker", x, 20f, 294f, 180f);
+                Model("Speaker", x, 23.56f, 294f, 180f);
+                for (int i = 0; i < 4; i++) Pylon(x < 20f ? 1.2f : 42.8f, 20f, 246f + i * 14f, 7f);
             }
 
             var finish = new GameObject("Finish Target");
-            finish.transform.position = new Vector3(22f, 38f, 311f);
+            finish.transform.position = new Vector3(22f, 38f, 305f);
             const float radius = 2.6f;
             Art.Bullseye(finish.transform, radius, (1f, Art.TargetPaper), (0.86f, Art.TargetInk), (0.72f, Art.TargetPaper), (0.36f, Art.TargetInk));
             finish.AddComponent<SphereCollider>().radius = radius;
@@ -243,7 +255,7 @@ namespace Flickstep.EditorTools
 
         // ---------------------------------------------------------------- Enemies
 
-        static void SafeStep(int order, float x, float y, float z)
+        static void Step(int order, float x, float y, float z)
         {
             Platform($"Step {order}", x, y, z, 4.5f, 4.5f);
             Column(x, y - 1.5f, z);
@@ -252,10 +264,22 @@ namespace Flickstep.EditorTools
             Stander(order, x, y, z);
         }
 
-        static void LongShot(int order, float x, float y, float z)
+        /// <summary>
+        /// A shortcut enemy: fast, on a narrow rail, with a small target. Hitting it leads straight to
+        /// <paramref name="exit"/>, skipping everything in between.
+        /// </summary>
+        static void Runner(int order, int exit, float x, float y, float z, float facing, float phase)
         {
-            Platform($"Long shot {order}", x, y, z, 1.8f, 1.8f, 0.6f);
-            Place(order, "Long shot", x, y, z);
+            const float reach = 3f, length = 8f, width = 1.6f;
+            bool sideways = facing == 0f;
+            Platform($"Rail {order}", x, y, z, sideways ? length : width, sideways ? width : length, 0.6f);
+            Enemy enemy = Place(order, "Runner", x, y, z);
+            enemy.transform.rotation = Quaternion.Euler(0f, facing, 0f);
+            enemy.strafeDistance = reach;
+            enemy.strafeSpeed = 4.5f;
+            enemy.strafePhase = phase;
+            enemy.exitOrder = exit;
+            enemy.targetSize = 0.6f;
         }
 
         static void Stander(int order, float x, float y, float z) => Place(order, "Stander", x, y, z);
@@ -264,7 +288,7 @@ namespace Flickstep.EditorTools
         {
             Enemy enemy = Place(order, "Strafer", x, y, z);
             enemy.transform.rotation = Quaternion.Euler(0f, facing, 0f);
-            enemy.strafeDistance = 2.5f;
+            enemy.strafeDistance = 2f;
             enemy.strafePhase = phase;
         }
 
@@ -305,23 +329,25 @@ namespace Flickstep.EditorTools
             enemy.tuning = tuning;
             enemy.skinMaterial = Art.Enemy;
             enemy.flashMaterial = Art.Flash;
+            enemy.passedMaterial = Art.EnemyPassed;
             enemy.figure = Art.Figure(root.transform, Art.Enemy, out enemy.pose);
             enemy.skins = enemy.figure.GetComponentsInChildren<Renderer>(true);
 
             var body = new GameObject("Body");
             body.transform.SetParent(enemy.figure.transform, false);
             var torso = body.AddComponent<BoxCollider>();
-            torso.center = new Vector3(0f, 0.74f, 0f);
-            torso.size = new Vector3(0.62f, 1.48f, 0.4f);
+            torso.center = new Vector3(0f, 0.85f, 0f);
+            torso.size = new Vector3(0.66f, 1.7f, 0.42f);
             AddHitbox(body, HitKind.Body, enemy);
 
             // Rides on the head bone, and is a little larger than the head looks.
             var head = new GameObject("Head Hitbox");
             head.transform.position = new Vector3(0f, Enemy.HeadHeight, 0.01f);
             head.transform.SetParent(enemy.pose.bones[(int)EnemyPose.Bone.Head], true);
-            head.AddComponent<SphereCollider>().radius = 0.25f / head.transform.lossyScale.x * head.transform.localScale.x;
+            head.AddComponent<SphereCollider>().radius = 0.24f / head.transform.lossyScale.x * head.transform.localScale.x;
             AddHitbox(head, HitKind.Head, enemy);
             enemy.head = head.transform;
+            enemy.hitColliders = new Collider[] { torso, head.GetComponent<Collider>() };
 
             enemy.targetPivot = new GameObject("Target Points").transform;
             enemy.targetPivot.SetParent(root.transform, false);
@@ -345,7 +371,7 @@ namespace Flickstep.EditorTools
             enemy.targetVisual = new GameObject("Bullseye").transform;
             enemy.targetVisual.SetParent(target.transform, false);
             Art.Bullseye(enemy.targetVisual, enemy.targetRadius,
-                (1f, Art.TargetInk), (0.9f, Art.TargetPaper), (0.62f, Art.TargetInk), (0.54f, Art.TargetPaper), (tuning.bullseyeSize, Art.TargetCyan));
+                (1f, Art.TargetInk), (0.91f, Art.TargetPaper), (0.62f, Art.TargetInk), (0.53f, Art.TargetPaper), (tuning.bullseyeSize, Art.TargetCyan));
             target.SetActive(false);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/Prefabs/Enemy.prefab");
@@ -381,6 +407,39 @@ namespace Flickstep.EditorTools
             Art.Box(name + " trim", world, new Vector3(x0 - 0.04f, y1 - 0.45f, z0 - 0.04f), new Vector3(x1 + 0.04f, y1 - 0.3f, z1 + 0.04f), Art.Trim, false);
         }
 
+        /// <summary>A free-standing blocker, the kind that hides an enemy further along.</summary>
+        static void Panel(string name, float x0, float x1, float y0, float y1, float z0, float z1)
+        {
+            Art.Box(name, world, new Vector3(x0, y0, z0), new Vector3(x1, y1, z1), Art.Wall);
+            Art.Box(name + " foot", world, new Vector3(x0 - 0.1f, y0, z0 - 0.1f), new Vector3(x1 + 0.1f, y0 + 0.25f, z1 + 0.1f), Art.Slab, false);
+            Art.Box(name + " trim", world, new Vector3(x0 - 0.03f, y1 - 0.12f, z0 - 0.03f), new Vector3(x1 + 0.03f, y1 + 0.02f, z1 + 0.03f), Art.Trim, false);
+        }
+
+        /// <summary>A wall with a glowing opening. Every window looks out on a shortcut.</summary>
+        static void Window(string name, float x0, float x1, float y0, float y1, float z0, float z1, float left, float right, float bottom, float top)
+        {
+            Art.Box(name + " left", world, new Vector3(x0, y0, z0), new Vector3(left, y1, z1), Art.Wall);
+            Art.Box(name + " right", world, new Vector3(right, y0, z0), new Vector3(x1, y1, z1), Art.Wall);
+            Art.Box(name + " below", world, new Vector3(left, y0, z0), new Vector3(right, bottom, z1), Art.Wall);
+            Art.Box(name + " above", world, new Vector3(left, top, z0), new Vector3(right, y1, z1), Art.Wall);
+            Art.Box(name + " cap", world, new Vector3(x0 - 0.08f, y1, z0 - 0.08f), new Vector3(x1 + 0.08f, y1 + 0.35f, z1 + 0.08f), Art.Slab);
+            const float edge = 0.14f, front = 0.06f;
+            Art.Box("Window edge", decor, new Vector3(left - edge, bottom - edge, z0 - front), new Vector3(right + edge, bottom, z0), Art.Trim, false);
+            Art.Box("Window edge", decor, new Vector3(left - edge, top, z0 - front), new Vector3(right + edge, top + edge, z0), Art.Trim, false);
+            Art.Box("Window edge", decor, new Vector3(left - edge, bottom, z0 - front), new Vector3(left, top, z0), Art.Trim, false);
+            Art.Box("Window edge", decor, new Vector3(right, bottom, z0 - front), new Vector3(right + edge, top, z0), Art.Trim, false);
+        }
+
+        /// <summary>The Cloud9 logo on a plain board, with the clear space its guidelines ask for. <paramref name="z"/> is the wall's face.</summary>
+        static void Banner(float x, float y, float z, float width)
+        {
+            const float depth = 0.12f, frame = 0.12f;
+            float half = width / 2f;
+            Art.Box("Banner frame", decor, new Vector3(x - half - frame, y - half - frame, z - depth), new Vector3(x + half + frame, y + half + frame, z), Art.Slab, false);
+            Art.Box("Banner", decor, new Vector3(x - half, y - half, z - depth - 0.02f), new Vector3(x + half, y + half, z - depth), Art.Banner, false);
+            HudBuilder.Logo(decor, new Vector3(x, y, z - depth - 0.05f), width * 0.6f);
+        }
+
         /// <summary>A server rack wall with rows of small lights on the side facing the start.</summary>
         static void Rack(string name, float x0, float x1, float y0, float y1, float z0, float z1)
         {
@@ -402,9 +461,9 @@ namespace Flickstep.EditorTools
             Art.Box("Column", world, new Vector3(x - half, top - 60f, z - half), new Vector3(x + half, top, z + half), Art.Slab);
         }
 
-        static void Tower(float x, float top, float z, float width)
+        static void Tower(float x, float top, float z, float width, float depth)
         {
-            Platform($"Tower {top}", x, top, z, width, 5f);
+            Platform($"Tower {top}", x, top, z, width, depth);
             Column(x, top - 1.5f, z, 2.2f);
         }
 
@@ -426,30 +485,18 @@ namespace Flickstep.EditorTools
             Art.Box("Rail light", decor, new Vector3(x0, y + 0.7f, z0), new Vector3(x1, y + 0.76f, z1), Art.Trim, false);
         }
 
-        static void AirCon(float x, float y, float z, float yaw) =>
-            Art.PropModel(Art.Generic + "Props/SM_Gen_Prop_Aircon_Roof_03", decor, new Vector3(x, y, z), yaw, 1.7f, new Vector3(1f, 1.05f, 1f));
-
-        static void Prop(string path, float x, float y, float z, float yaw, float scale, Vector3 size) =>
-            Art.PropModel(Art.Military + path, decor, new Vector3(x, y, z), yaw, scale, size);
+        static void Model(string name, float x, float y, float z, float yaw) => Art.PropModel(name, decor, new Vector3(x, y, z), yaw);
 
         // ---------------------------------------------------------------- Backdrop
 
         static void CloudModel(float x, float y, float z, float yaw, float scale, Material material)
         {
-            var root = new GameObject("Cloud");
-            root.transform.SetParent(decor, false);
-            root.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f));
-            root.transform.localScale = Vector3.one * scale;
             int kind = Mathf.Abs(Mathf.RoundToInt(x * 7f + z * 3f)) % 3 + 1;
-            GameObject licensed = Art.Licensed($"{Art.Generic}Environment/SM_Gen_Env_Cloud_0{kind}", root.transform, material);
-
-            var puffs = new GameObject("Stand-in");
-            puffs.transform.SetParent(root.transform, false);
-            for (int i = 0; i < 5; i++)
-                Art.Shape("Puff", PrimitiveType.Sphere, puffs.transform, new Vector3((i - 2) * 8f, 3f, i % 2 * 3f), new Vector3(14f, 9f - Mathf.Abs(i - 2) * 2f, 11f), material, false);
-            Art.Slot(root, licensed, puffs);
-            Art.NoShadows(root);
-            foreach (Transform part in root.GetComponentsInChildren<Transform>(true)) part.gameObject.isStatic = true;
+            GameObject cloud = Art.Model($"Cloud{kind}", decor, material);
+            cloud.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(0f, yaw, 0f));
+            cloud.transform.localScale = Vector3.one * scale;
+            Art.NoShadows(cloud);
+            foreach (Transform part in cloud.GetComponentsInChildren<Transform>()) part.gameObject.isStatic = true;
         }
 
         /// <summary>Clouds and a distant skyline. All of it stays well clear of the route.</summary>
@@ -597,10 +644,10 @@ namespace Flickstep.EditorTools
 
         static Weapon BuildWeapon(PlayerController player)
         {
-            const string pistol = Art.Military + "Weapons/SM_Wep_Pistol_Metal_01";
             var holder = new GameObject("Weapon");
             holder.transform.SetParent(player.transform, false);
-            holder.transform.localPosition = new Vector3(0.2f, -0.2f, 0.44f);
+            holder.transform.localPosition = new Vector3(0.235f, -0.235f, 0.48f);
+            holder.transform.localScale = Vector3.one * 1.12f;
             holder.transform.localRotation = Quaternion.Euler(-1f, -4f, 0f);
             var weapon = holder.AddComponent<Weapon>();
             weapon.player = player;
@@ -608,31 +655,11 @@ namespace Flickstep.EditorTools
             var model = new GameObject("Model");
             model.transform.SetParent(holder.transform, false);
             weapon.model = model.transform;
-            // Moves on its own, whichever art is showing.
-            weapon.slide = new GameObject("Slide").transform;
-            weapon.slide.SetParent(model.transform, false);
+            weapon.slide = Art.Model("Pistol", model.transform).GetComponentsInChildren<Transform>().First(part => part.name == "Slide");
 
-            GameObject licensed = Art.Licensed(pistol, model.transform, Art.Gun);
-            var standIns = new List<GameObject>
-            {
-                Art.Shape("Grip", PrimitiveType.Cube, model.transform, new Vector3(0f, -0.045f, -0.02f), new Vector3(0.034f, 0.13f, 0.055f), Art.GunDark, false),
-                Art.Shape("Frame", PrimitiveType.Cube, model.transform, new Vector3(0f, 0.03f, 0.09f), new Vector3(0.032f, 0.03f, 0.25f), Art.Gun, false),
-                Art.Shape("Slide", PrimitiveType.Cube, weapon.slide, new Vector3(0f, 0.062f, 0.095f), new Vector3(0.036f, 0.036f, 0.28f), Art.Gun, false)
-            };
-            standIns[0].transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
-            if (licensed != null)
-            {
-                foreach (Renderer part in licensed.GetComponentsInChildren<Renderer>())
-                    if (part.name.Contains("Mag") || part.name.Contains("Trigger")) part.sharedMaterial = Art.GunDark;
-            }
-            Art.Slot(model, licensed, standIns.ToArray());
-            if (licensed != null)
-                foreach (Transform part in licensed.GetComponentsInChildren<Transform>())
-                    if (part.name.Contains("Slide")) part.SetParent(weapon.slide, true);
-
-            weapon.muzzle = Point("Muzzle", new Vector3(0f, 0.065f, 0.25f));
-            weapon.ejectionPort = Point("Ejection Port", new Vector3(0.02f, 0.075f, 0.09f));
-            weapon.flash = Point("Flash", new Vector3(0f, 0.065f, 0.29f));
+            weapon.muzzle = Point("Muzzle", new Vector3(0f, 0.074f, 0.255f));
+            weapon.ejectionPort = Point("Ejection Port", new Vector3(0.026f, 0.09f, 0.086f));
+            weapon.flash = Point("Flash", new Vector3(0f, 0.074f, 0.295f));
             for (int i = 0; i < 4; i++)
             {
                 Transform petal = Art.Shape($"Petal {i + 1}", PrimitiveType.Cube, weapon.flash, Vector3.zero, new Vector3(i % 2 == 0 ? 0.15f : 0.08f, 0.009f, 0.009f), Art.Flash, false).transform;

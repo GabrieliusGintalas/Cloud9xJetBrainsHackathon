@@ -2,11 +2,11 @@ using UnityEngine;
 
 namespace Flickstep
 {
-    /// <summary>Records the current run and replays the best one as a transparent figure.</summary>
+    /// <summary>Records the current run and replays the opponent's as a transparent figure.</summary>
     [DefaultExecutionOrder(10)]
     public class Ghost : MonoBehaviour
     {
-        const float SampleInterval = 0.05f;
+        const float SampleInterval = 1f / 30f;
         /// <summary>Closer than this, the ghost would block the player's view.</summary>
         const float HideDistance = 1.5f;
 
@@ -32,8 +32,10 @@ namespace Flickstep
         public void AddSample()
         {
             Transform player = run.player.transform;
-            recording.samples.Add(new GhostSample { time = run.RunTime, eye = player.position, yaw = player.eulerAngles.y });
+            recording.samples.Add(new GhostSample { time = run.RunTime, eye = player.position, yaw = run.player.Yaw, pitch = run.player.Pitch });
         }
+
+        public void AddShot(ShotSample shot) => recording.shots.Add(shot);
 
         public RunRecord EndRun()
         {
@@ -51,7 +53,7 @@ namespace Flickstep
                 AddSample();
                 nextSampleTime = run.RunTime + SampleInterval;
             }
-            if (run.Best != null) Replay(run.Best, run.RunTime);
+            if (run.Opponent != null) Replay(run.Opponent, run.RunTime);
         }
 
         void Replay(RunRecord best, float time)

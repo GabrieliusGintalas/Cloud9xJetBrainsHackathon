@@ -4,9 +4,9 @@
 
 ![Smashing a target mid-run](docs/smash.jpg)
 
-Flickstep is a one-level speedrun shooter made for event booths. You cannot walk or jump. Drop an enemy, flick to the bullseye that appears beside their head, smash it, and you zip to where they stood. Every run races the ghost of the best time.
+Flickstep is a one-level speedrun shooter made for event booths. You cannot walk or jump. Drop an enemy, flick to the bullseye that appears beside their head, smash it, and you zip to where they stood. Every run races a ghost: the best time, or anyone on the leaderboard.
 
-Made for the Cloud9 x JetBrains hackathon, Category 3: Event Mini Game.
+Made for the Cloud9 x JetBrains hackathon, Category 3: Event Mini Game. Flickstep is a fan-made project. It is not owned or endorsed by Cloud9 or JetBrains.
 
 ## Why it fits a booth
 
@@ -14,12 +14,22 @@ A booth game has seconds to explain itself and a couple of minutes per player. F
 
 ## Features
 
-- **Aim is movement.** Headshots bring up the target at once. Body shots take two.
-- **Accuracy is speed.** A bullseye zips you across almost instantly, and the edge of the target is slower. Every shot is graded PERFECT, CLEAN or HIT.
-- **Seven sections** with 37 enemies, from still ones to moving ones, and long-shot shortcuts for confident players.
-- **A ghost** of the best run to race against.
-- **A leaderboard** with names, times and shots taken, stored on the machine.
+- **Aim is movement.** Headshots go off with a bang and bring up the target at once. Body shots take two. The target stays up until you hit it.
+- **Accuracy is speed.** A PERFECT hit zips you across twice as fast as a plain HIT, and a CLEAN one 1.25 times as fast. You can line up the next shot on the way.
+- **Risk is speed too.** Five shortcuts skip part of the level, each through a fast enemy with a small target. Glowing windows mark some of them.
+- **Seven sections** with 29 enemies, 24 of them on the main route. The only way to skip ahead is a shortcut, and a level check enforces it.
+- **Race anyone.** Pick a run on the leaderboard and its ghost runs beside you.
+- **It draws a crowd by itself.** Leave it alone for 20 seconds and the best run plays back, framed like a camera recording. Touch anything to play.
+- **Never lost.** A small red arrow points to the next enemy when there is nothing to shoot in view.
+- **A chart of every run**: time across, progress up, one dot per target in the color of its grade.
+- **A leaderboard that shows how it was done.** Pick any saved run to lay it over your own and see where it was faster and which shortcuts it took.
 - **Mouse or controller**, including name entry.
+
+![A headshot](docs/headshot.jpg)
+
+![The best run playing back while nobody is at the controls](docs/replay.jpg)
+
+![Comparing a run with one from the leaderboard](docs/compare.jpg)
 
 ## Controls
 
@@ -28,6 +38,8 @@ A booth game has seconds to explain itself and a couple of minutes per player. F
 | Look | Mouse | Right stick |
 | Shoot | Left click | Right trigger |
 | Restart | R | Menu |
+| Leaderboard, before a run | Tab | View |
+| Race the selected run | Enter | A |
 
 ## Run it
 
@@ -35,13 +47,14 @@ A booth game has seconds to explain itself and a couple of minutes per player. F
 2. Clone this repo and open the folder as a project.
 3. Open `Assets/Scenes/Flickstep.unity` and press Play.
 
-The game runs from this repo as it is. Some models come from Synty's POLYGON Military and Generic packs, whose license does not allow sharing the files. Without them, the game shows original stand-in shapes instead. If you own the packs, import them into `Assets/Synty` and the models appear.
+Everything the game needs is in this repo.
 
 ## Working on it
 
 - `Assets/GameTuning.asset` holds the settings that affect feel. It can be edited while playing.
 - **Flickstep > Rebuild Level** regenerates the level from `Assets/Editor/LevelBuilder.cs`.
-- **Flickstep > Validate Level** checks that the next enemy and target are visible from every landing spot.
+- **Flickstep > Validate Level** checks that the next enemy and target are visible from every landing spot, and that nothing further along is, at any distance.
+- `Tools/build_models.py` builds every model except the enemy with Blender. It is only needed to change them.
 - **Window > General > Test Runner > PlayMode** plays the level from start to finish, including with simulated players of different skill.
 
 ## Tools
@@ -50,7 +63,7 @@ Built with Unity and JetBrains Rider 2026.3, with Claude Code as the AI agent in
 
 ## Credits and license
 
-- Code and stand-in art: [MIT License](LICENSE).
+- Code, sounds and all other models: original, [MIT License](LICENSE). The sounds are generated in code.
+- Enemy: Unity's default humanoid, from the Timeline package samples, under the [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license). See `Assets/Models/Unity`.
 - Font: [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License, in `Assets/Fonts/OFL.txt`.
-- Sounds are generated in code.
-- Synty models are not included here and are not covered by the MIT License.
+- The Cloud9 logo is a trademark of Cloud9, used unmodified under its 2026 logo guidelines. It is not covered by the MIT License.

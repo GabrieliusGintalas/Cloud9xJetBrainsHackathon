@@ -12,9 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3cf727d995c27402c812f87f618ca784, type: 3}
   m_Name: GameTuning
   m_EditorClassIdentifier: Flickstep::Flickstep.GameTuning
-  zipTime: 0.12
-  targetLifetime: 1.5
-  enemyRespawnDelay: 1
   missDelay: 0.3
   bodyShotsToDrop: 2
   targetGrowDistance: 14

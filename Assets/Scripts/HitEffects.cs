@@ -15,10 +15,17 @@ namespace Flickstep
 
         int nextSmash;
 
-        public void Hit(Vector3 point, Vector3 shotDirection, bool head)
+        public void BodyShot(Vector3 point, Vector3 shotDirection)
         {
-            Burst(sparks, point, -shotDirection, head ? 16 : 7, 5f, 0.05f, 0.22f);
-            Burst(shards, point, -shotDirection, head ? 8 : 6, 4f, 0.09f, 0.35f);
+            Burst(sparks, point, -shotDirection, 7, 5f, 0.05f, 0.22f);
+            Burst(shards, point, -shotDirection, 6, 4f, 0.09f, 0.35f);
+        }
+
+        /// <summary>The head goes off like a small bomb: bright flecks in every direction, and chunks behind them.</summary>
+        public void Headshot(Vector3 point, Vector3 shotDirection)
+        {
+            Burst(sparks, point, Vector3.zero, 46, 13f, 0.1f, 0.3f);
+            Burst(shards, point, -shotDirection * 0.4f, 26, 8.5f, 0.15f, 0.5f);
         }
 
         /// <summary>The whole figure breaks into cubes.</summary>

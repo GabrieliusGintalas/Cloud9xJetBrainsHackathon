@@ -3,11 +3,11 @@ using UnityEngine.UI;
 
 namespace Flickstep
 {
-    /// <summary>Controls top left, time and best time top right, crosshair in the middle.</summary>
+    /// <summary>Controls top left, time and best time top right, a plain dot in the middle.</summary>
     public class Hud : MonoBehaviour
     {
-        const float HitMarkTime = 0.16f;
         const float CalloutTime = 0.5f;
+        const float HeadshotTime = 0.75f;
         const float CalloutPopTime = 0.1f;
 
         public RunManager run;
@@ -18,20 +18,25 @@ namespace Flickstep
         public GameObject mouseControls, gamepadControls;
         public ClockText clock;
         public Text bestTime;
+        [Tooltip("Shown while racing someone from the leaderboard.")]
+        public Text rivalTime;
         [Tooltip("How to play, shown until the first shot.")]
         public GameObject hint;
 
-        [Header("Crosshair")]
-        public CanvasGroup crosshair;
-        public CanvasGroup hitMark;
-        public Graphic[] hitMarkBars;
+        [Header("Shot grade")]
         public Text callout;
+        [Tooltip("Only for headshots.")]
+        public Outline calloutOutline;
         [Tooltip("In the same order as ShotGrade.")]
         public Color[] gradeColors;
-        public Color headshotColor = Color.red, bodyColor = Color.white;
+        public Color headshotColor = Color.white;
+        [Tooltip("Goes off behind the headshot text.")]
+        public BurstGraphic burst;
 
         float shownBest = -1f;
-        float hitMarkLeft, calloutLeft;
+        RunRecord shownRival;
+        float calloutTime = CalloutTime, calloutLeft, calloutTilt;
+        bool isHeadshot;
 
         void OnEnable() => run.ShotLanded += OnShot;
         void OnDisable() => run.ShotLanded -= OnShot;
@@ -39,19 +44,24 @@ namespace Flickstep
         void OnShot(Hitbox box, ShotGrade grade)
         {
             if (box == null) return;
-            if (box.kind is HitKind.Head or HitKind.Body)
+            callout.text = box.kind switch
             {
-                hitMarkLeft = HitMarkTime;
-                foreach (Graphic bar in hitMarkBars) bar.color = box.kind == HitKind.Head ? headshotColor : bodyColor;
-            }
-            callout.text = grade switch
-            {
-                ShotGrade.Perfect => "PERFECT!",
-                ShotGrade.Clean => "CLEAN!",
-                _ => "HIT!"
+                HitKind.Head => "HEADSHOT!",
+                HitKind.Body => "HIT!",
+                _ => grade switch
+                {
+                    ShotGrade.Perfect => "PERFECT!",
+                    ShotGrade.Clean => "CLEAN!",
+                    _ => "HIT!"
+                }
             };
-            callout.color = gradeColors[(int)grade];
-            calloutLeft = CalloutTime;
+            isHeadshot = box.kind == HitKind.Head;
+            callout.color = isHeadshot ? headshotColor : gradeColors[(int)grade];
+            calloutOutline.enabled = isHeadshot;
+            calloutTime = calloutLeft = isHeadshot ? HeadshotTime : CalloutTime;
+            calloutTilt = isHeadshot ? Random.Range(-7f, 7f) : 0f;
+            if (isHeadshot) burst.Play();
+            else burst.Stop();
         }
 
         void LateUpdate()
@@ -64,24 +74,26 @@ namespace Flickstep
                 bestTime.text = best > 0f ? "BEST " + TimeFormat.Format(best) : "BEST --";
             }
 
-            SetActive(playing, run.State != RunManager.RunState.Finished);
+            if (run.Rival != shownRival)
+            {
+                shownRival = run.Rival;
+                rivalTime.text = shownRival == null ? "" : $"RACING {shownRival.name}  {TimeFormat.Format(shownRival.time)}";
+            }
+
+            SetActive(playing, run.State is RunManager.RunState.Ready or RunManager.RunState.Running && !run.IsMenuOpen);
             SetActive(hint, run.State == RunManager.RunState.Ready);
             SetActive(mouseControls, !player.UsingGamepad);
             SetActive(gamepadControls, player.UsingGamepad);
 
-            crosshair.alpha = player.IsMissDelayed ? 0.35f : 1f;
-            hitMarkLeft -= Time.deltaTime;
-            float mark = Mathf.Clamp01(hitMarkLeft / HitMarkTime);
-            hitMark.alpha = mark;
-            hitMark.transform.localScale = Vector3.one * (1.5f - 0.5f * mark);
-
             calloutLeft -= Time.deltaTime;
             Color color = callout.color;
-            color.a = Mathf.Clamp01(calloutLeft / CalloutTime * 2f);
+            color.a = Mathf.Clamp01(calloutLeft / calloutTime * 2f);
             callout.color = color;
-            // Lands large and snaps down to size.
-            float pop = Mathf.Clamp01((CalloutTime - calloutLeft) / CalloutPopTime);
-            callout.transform.localScale = Vector3.one * Mathf.Lerp(1.5f, 1f, pop);
+            // Lands large and snaps down to size. A headshot lands harder, tilted and rattling.
+            float age = calloutTime - calloutLeft, pop = Mathf.Clamp01(age / CalloutPopTime);
+            callout.transform.localScale = Vector3.one * (isHeadshot ? Mathf.Lerp(2.6f, 1.3f, pop) : Mathf.Lerp(1.5f, 1f, pop));
+            float rattle = isHeadshot ? 5f * Mathf.Exp(-9f * age) * Mathf.Sin(age * 95f) : 0f;
+            callout.transform.localRotation = Quaternion.Euler(0f, 0f, calloutTilt + rattle);
         }
 
         static void SetActive(GameObject item, bool active)
