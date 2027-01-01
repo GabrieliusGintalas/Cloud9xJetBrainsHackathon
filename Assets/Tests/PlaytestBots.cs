@@ -36,25 +36,17 @@ namespace Flickstep.Tests
 
         [UnityTest, Timeout(600000)]
         public IEnumerator FirstTimerFinishesInUnderTwoMinutes() =>
-            Play("First-timer", reaction: 0.42f, flickBase: 0.14f, flickPerBit: 0.15f, steadyError: 0.26f, flickError: 0.035f, limit: 120f, shortcuts: false);
+            Play("First-timer", reaction: 0.42f, flickBase: 0.14f, flickPerBit: 0.15f, steadyError: 0.26f, flickError: 0.035f, limit: 120f);
 
         [UnityTest, Timeout(600000)]
         public IEnumerator RegularPlayerFinishes() =>
-            Play("Regular", reaction: 0.28f, flickBase: 0.1f, flickPerBit: 0.11f, steadyError: 0.17f, flickError: 0.022f, limit: 90f, shortcuts: false);
+            Play("Regular", reaction: 0.28f, flickBase: 0.1f, flickPerBit: 0.11f, steadyError: 0.17f, flickError: 0.022f, limit: 90f);
 
         [UnityTest, Timeout(600000)]
-        public IEnumerator ProFinishesWithShortcuts() =>
-            Play("Pro", reaction: 0.18f, flickBase: 0.07f, flickPerBit: 0.075f, steadyError: 0.1f, flickError: 0.012f, limit: 60f, shortcuts: true);
+        public IEnumerator ProFinishes() =>
+            Play("Pro", reaction: 0.18f, flickBase: 0.07f, flickPerBit: 0.075f, steadyError: 0.1f, flickError: 0.012f, limit: 70f);
 
-        [UnityTest, Timeout(600000)]
-        public IEnumerator ProFinishesWithoutShortcuts() =>
-            Play("Pro, main route", reaction: 0.18f, flickBase: 0.07f, flickPerBit: 0.075f, steadyError: 0.1f, flickError: 0.012f, limit: 70f, shortcuts: false);
-
-        [UnityTest, Timeout(600000)]
-        public IEnumerator RegularPlayerCanTryShortcuts() =>
-            Play("Regular, shortcuts", reaction: 0.28f, flickBase: 0.1f, flickPerBit: 0.11f, steadyError: 0.17f, flickError: 0.022f, limit: 90f, shortcuts: true);
-
-        static IEnumerator Play(string name, float reaction, float flickBase, float flickPerBit, float steadyError, float flickError, float limit, bool shortcuts)
+        static IEnumerator Play(string name, float reaction, float flickBase, float flickPerBit, float steadyError, float flickError, float limit)
         {
             const int runs = 4;
             var times = new float[runs];
@@ -67,7 +59,6 @@ namespace Flickstep.Tests
                 PlayerController player = run.player;
                 var route = Object.FindObjectsByType<Enemy>(FindObjectsSortMode.None).OrderBy(e => e.order)
                     .ToArray();
-                route = route.Where(e => shortcuts ? !route.Any(s => s.IsShortcut && e.order > s.order && e.order < s.exitOrder) : !e.IsShortcut).ToArray();
                 float yaw = 0f, pitch = 0f;
 
                 foreach (Enemy enemy in route)
@@ -85,7 +76,7 @@ namespace Flickstep.Tests
                     // No waiting here: like a person, the bot turns toward the next enemy during the zip.
                 }
                 while (run.State == RunManager.RunState.Running)
-                    yield return FlickAndShoot(() => run.finishTarget.transform.position, 2.6f, () => run.State == RunManager.RunState.Running);
+                    yield return FlickAndShoot(() => run.FinishTarget.transform.position, 2.6f, () => run.State == RunManager.RunState.Running);
 
                 times[seed] = run.RunTime;
                 Debug.Log($"PLAYTEST {name} run {seed + 1}: {run.RunTime:0.0} s, {run.Shots} shots, " +

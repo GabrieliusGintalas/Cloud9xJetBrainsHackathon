@@ -15,15 +15,16 @@ A booth game has seconds to explain itself and a couple of minutes per player. F
 ## Features
 
 - **Aim is movement.** Headshots go off with a bang and bring up the target at once. Body shots take two. The target stays up until you hit it.
-- **Accuracy is speed.** Any hit breaks the target, but a red bullseye zips you across twice as fast as white. Gray is 1.25 times as fast. You can line up the next shot on the way.
-- **Risk is speed too.** Five shortcuts skip part of the level, each through a fast enemy with a small target. Glowing windows mark some of them.
-- **Seven sections** with 29 enemies, 24 of them on the main route. The only way to skip ahead is a shortcut, and a level check enforces it.
+- **Accuracy is speed.** Any hit breaks the target, but a red bullseye zips you across twice as fast as gray, and 2.5 times as fast as white. You can line up the next shot on the way.
+- **Always one thing to shoot.** One enemy leads to the next, from start to finish, with short flicks and long shots mixed from about 11 to 42 meters.
+- **Eight sections** with 20 enemies. Nobody can skip ahead, and a level check enforces it.
 - **Race anyone.** Pick a run on the leaderboard and its ghost runs beside you.
-- **It draws a crowd by itself.** Leave it alone for 20 seconds and the best run plays back, framed like a camera recording. Touch anything to play.
+- **It draws a crowd by itself.** Leave it alone for 20 seconds and the best run plays back (30 seconds if a run or page was left open), framed like a camera recording. Touch anything to play.
 - **Never lost.** A small red arrow points to the next enemy when there is nothing to shoot in view.
 - **A chart of every run**: time across, progress up, one dot per target in the color of its grade.
+- **Every shot is counted**: total shots, headshots, body hits, perfect, clean and hit. They are saved with the run and shown next to the chart.
 - **Big moments.** Make the top 10, the top 5 or the best time, and your rank rolls down from 100 and slams into place, with a bigger show for each.
-- **A top 100 leaderboard that shows how it was done.** Pick any saved run to lay it over your own and see where it was faster and which shortcuts it took.
+- **A top 100 leaderboard that shows how it was done.** Pick any saved run to lay it over your own and see where it was faster and how accurate it was.
 - **Mouse or controller**, including name entry.
 
 ![A new high score](docs/celebration.jpg)
@@ -55,7 +56,8 @@ Everything the game needs is in this repo.
 ## Working on it
 
 - `Assets/GameTuning.asset` holds the settings that affect feel. It can be edited while playing.
-- **Flickstep > Rebuild Level** regenerates the level from `Assets/Editor/LevelBuilder.cs`.
+- **Flickstep > Rebuild Level** regenerates the level from `Assets/Editor/LevelBuilder.cs`. It overwrites the scene and the prefabs, including changes made by hand.
+- The scene is made of prefabs from `Assets/Prefabs`: one per level section in `Level`, put together from the pieces in `Blocks` and `Props`.
 - **Flickstep > Validate Level** checks that the next enemy and target are visible from every landing spot, and that nothing further along is, at any distance.
 - `Tools/build_models.py` builds every model except the enemy with Blender. It is only needed to change them.
 - **Window > General > Test Runner > PlayMode** plays the level from start to finish, including with simulated players of different skill.

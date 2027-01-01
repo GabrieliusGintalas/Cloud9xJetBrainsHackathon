@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -8,7 +7,7 @@ namespace Flickstep
 {
     /// <summary>
     /// Time across, progress through the level up. Every dot is a target hit, colored by its grade.
-    /// Shortcuts are diamonds, and show as a jump in the line. A second run can be laid underneath.
+    /// A second run can be laid underneath.
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public class RunChart : MaskableGraphic
@@ -24,7 +23,7 @@ namespace Flickstep
         public Text[] timeLabels;
         [Tooltip("Which line is whose.")]
         public Text lineName, otherLineName;
-        [Tooltip("Describes the dot under the mouse, or the shortcuts taken.")]
+        [Tooltip("Describes the dot under the mouse, or counts the shots.")]
         public Text readout;
 
         List<RoutePoint> route = new(), other = new();
@@ -32,14 +31,14 @@ namespace Flickstep
         float maxTime = 1f, timeStep = 1f;
 
         /// <param name="otherRoute">Null to show one run on its own.</param>
-        public void Show(string name, List<RoutePoint> points, string nameOfOther = null, List<RoutePoint> otherRoute = null)
+        public void Show(string name, List<RoutePoint> points, ShotCounts counts, string nameOfOther = null, List<RoutePoint> otherRoute = null, ShotCounts otherCounts = default)
         {
             route = points ?? new List<RoutePoint>();
             other = otherRoute ?? new List<RoutePoint>();
             routeName = name;
             otherName = nameOfOther;
-            summary = Summary(routeName, route);
-            if (other.Count > 0) summary += "\n" + Summary(otherName, other);
+            summary = route.Count == 0 ? "" : $"{routeName}:  {counts}";
+            if (other.Count > 0) summary += $"\n{otherName}:  {otherCounts}";
             readout.text = summary;
 
             float longest = Mathf.Max(EndOf(route), EndOf(other), 1f);
@@ -56,14 +55,6 @@ namespace Flickstep
             foreach (float step in new[] { 1f, 2f, 5f, 10f, 15f, 30f, 60f, 120f, 300f })
                 if (longest / step <= most) return step;
             return longest / most;
-        }
-
-        static string Summary(string name, List<RoutePoint> points)
-        {
-            if (points.Count == 0) return "";
-            string[] taken = points.Where(p => Course.IsShortcut(p.order) && p.order < Course.FinishOrder).Select(p => Course.SectionOf(p.order)).ToArray();
-            if (taken.Length == 0) return $"{name}:  NO SHORTCUTS";
-            return taken.Length == Course.ShortcutCount ? $"{name}:  ALL {taken.Length} SHORTCUTS" : $"{name}:  CUT  {string.Join(", ", taken)}";
         }
 
         Vector2 ToChart(RoutePoint point) => At(point.time, Course.Progress(Mathf.Min(point.order, Course.FinishOrder)));
@@ -114,8 +105,7 @@ namespace Flickstep
                     if (distance > nearest) continue;
                     nearest = distance;
                     string place = point.order >= Course.FinishOrder ? "FINISH" : Course.SectionOf(point.order);
-                    bool shortcut = Course.IsShortcut(point.order) && point.order < Course.FinishOrder;
-                    found = $"{name}:  {point.time:0.00}s   {point.grade.ToString().ToUpperInvariant()}   {place}{(shortcut ? "   SHORTCUT" : "")}";
+                    found = $"{name}:  {point.time:0.00}s   {point.grade.ToString().ToUpperInvariant()}   {place}";
                 }
             }
         }
@@ -140,10 +130,9 @@ namespace Flickstep
             }
             foreach (RoutePoint point in points)
             {
-                bool shortcut = Course.IsShortcut(point.order) && point.order < Course.FinishOrder;
-                float radius = (shortcut ? DotRadius * 1.6f : DotRadius) * size;
-                Dot(mesh, ToChart(point), radius + RingWidth, shortcut ? 4 : 16, surfaceColor);
-                Dot(mesh, ToChart(point), radius, shortcut ? 4 : 16, gradeColors[(int)point.grade]);
+                float radius = DotRadius * size;
+                Dot(mesh, ToChart(point), radius + RingWidth, 16, surfaceColor);
+                Dot(mesh, ToChart(point), radius, 16, gradeColors[(int)point.grade]);
             }
         }
 

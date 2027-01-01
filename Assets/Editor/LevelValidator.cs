@@ -7,8 +7,8 @@ using UnityEngine;
 namespace Flickstep.EditorTools
 {
     /// <summary>
-    /// Checks every landing spot twice: the next enemy, its target and any shortcut must be visible,
-    /// and nothing further along may be, so a section can only be skipped where the level means it to be.
+    /// Checks every landing spot twice: the next enemy and its target must be visible,
+    /// and nothing further along may be, so there is always exactly one enemy to shoot.
     /// </summary>
     public static class LevelValidator
     {
@@ -16,7 +16,7 @@ namespace Flickstep.EditorTools
         public static void Validate()
         {
             var enemies = UnityEngine.Object.FindObjectsByType<Enemy>(FindObjectsSortMode.None).OrderBy(e => e.order).ToList();
-            GameObject finish = UnityEngine.Object.FindAnyObjectByType<RunManager>().finishTarget;
+            GameObject finish = UnityEngine.Object.FindObjectsByType<Hitbox>(FindObjectsSortMode.None).First(box => box.kind == HitKind.Finish).gameObject;
             Vector3 start = UnityEngine.Object.FindAnyObjectByType<PlayerController>().transform.position;
             var problems = new List<string>();
 
@@ -32,25 +32,14 @@ namespace Flickstep.EditorTools
             if (!Physics.Raycast(last, finish.transform.position - last, out RaycastHit hit) || hit.transform != finish.transform)
                 problems.Add("The finish cannot be seen from the last enemy");
             if (problems.Count > 0) throw new Exception("Level check failed:\n" + string.Join("\n", problems));
-            Debug.Log($"Flickstep level check passed: {enemies.Count} enemies, {enemies.Count(e => e.IsShortcut)} shortcuts.");
+            Debug.Log($"Flickstep level check passed: {enemies.Count} enemies.");
 
             void Check(Enemy from, Vector3[] eyes)
             {
-                int order = from ? from.order : 0;
                 string name = from ? from.name : "The start";
-                var next = new List<Enemy>();
-                if (from && from.IsShortcut) next.Add(enemies.First(e => e.order == from.exitOrder));
-                else
-                {
-                    next.AddRange(enemies.Where(e => !e.IsShortcut && e.order > order).Take(1));
-                    // A shortcut starts from the spot just before its own order.
-                    next.AddRange(enemies.Where(e => e.IsShortcut && e.order > order && e.order < order + 10));
-                }
-                int limit = next.Count == 0 ? int.MaxValue : next.Where(e => !e.IsShortcut).Max(e => e.order);
-
-                foreach (Enemy enemy in next)
-                    if (!AlwaysSees(eyes, enemy)) problems.Add($"{name} cannot always see {enemy.name} and its target");
-                foreach (Enemy enemy in enemies.Where(e => e.order > limit && !next.Contains(e)))
+                Enemy[] ahead = enemies.Where(e => !from || e.order > from.order).ToArray();
+                if (ahead.Length > 0 && !AlwaysSees(eyes, ahead[0])) problems.Add($"{name} cannot always see {ahead[0].name} and its target");
+                foreach (Enemy enemy in ahead.Skip(1))
                     if (EverSees(eyes, enemy)) problems.Add($"{name} can skip ahead to {enemy.name}");
             }
         }
@@ -75,7 +64,7 @@ namespace Flickstep.EditorTools
                 {
                     sees &= !Physics.Linecast(eye, EyeAt(spot));
                     Vector3 target = enemy.GetTargetPoint(eye, out float scale);
-                    Vector3 side = Side(eye, spot) * (enemy.targetRadius * scale * enemy.targetSize), up = Vector3.up * (enemy.targetRadius * scale * enemy.targetSize);
+                    Vector3 side = Side(eye, spot) * (enemy.targetRadius * scale), up = Vector3.up * (enemy.targetRadius * scale);
                     foreach (Vector3 edge in new[] { Vector3.zero, side, -side, up, -up }) sees &= !Physics.Linecast(eye, target + edge);
                 }
             }

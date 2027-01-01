@@ -15,25 +15,19 @@ namespace Flickstep
     public static class Course
     {
         /// <summary>One step past the last enemy.</summary>
-        public const int FinishOrder = 250;
-        public const int ShortcutCount = 5;
+        public const int FinishOrder = 210;
 
         public static readonly (int firstOrder, string name)[] Sections =
         {
-            (0, "ROOFTOP"), (40, "SERVER STACKS"), (70, "SKYBRIDGE"), (100, "STORM GAP"),
-            (140, "CONTROL DECK"), (170, "RELAY TOWERS"), (200, "MAIN STAGE")
+            (0, "ROOFTOP"), (30, "SERVER STACKS"), (50, "SKYBRIDGE"), (70, "STORM GAP"),
+            (100, "CONTROL DECK"), (120, "RELAY TOWERS"), (140, "SIGNAL YARD"), (170, "MAIN STAGE")
         };
 
-        /// <summary>0 at the start and 1 at the finish. Skipped enemies still count, so a shortcut shows as a jump.</summary>
+        /// <summary>0 at the start and 1 at the finish.</summary>
         public static float Progress(int order) => order / (float)FinishOrder;
-
-        /// <summary>The main route uses the tens.</summary>
-        public static bool IsShortcut(int order) => order % 10 != 0;
 
         public static string SectionOf(int order)
         {
-            // A shortcut belongs to the enemies it skips.
-            if (IsShortcut(order)) order += 5;
             string name = Sections[0].name;
             foreach (var section in Sections)
                 if (order >= section.firstOrder) name = section.name;

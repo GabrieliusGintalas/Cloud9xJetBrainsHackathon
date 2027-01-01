@@ -27,7 +27,8 @@ namespace Flickstep
 
         [Header("Result")]
         public GameObject resultPage;
-        public Text title, resultTime, gap, shots, headshots, bullseyes;
+        public Text title, resultTime, gap;
+        public Text shots, headshots, bodyHits, perfect, clean, hit;
         public Text nameField, entryHelp;
         public Button save, skip;
         public RunChart resultChart;
@@ -135,8 +136,12 @@ namespace Flickstep
             string playerName = typed.Trim();
             if (Current != Page.Result || playerName.Length == 0) return;
             board = Leaderboard.Load();
+            ShotCounts counts = run.Counts;
             var entry = new LeaderboardEntry
-                { name = playerName, id = System.Guid.NewGuid().ToString("N"), time = run.RunTime, shots = run.Shots, route = run.Route };
+            {
+                name = playerName, id = System.Guid.NewGuid().ToString("N"), time = run.RunTime,
+                shots = counts.all, headshots = counts.headshots, bodyHits = counts.bodyHits, route = run.Route
+            };
             run.Last.name = playerName;
             int rank = board.Add(entry);
             if (rank >= 0)
@@ -182,17 +187,18 @@ namespace Flickstep
 
             LeaderboardEntry entry = board.entries[index];
             selectedRun = RunRecord.LoadFor(entry);
+            if (selectedRun != null) entry.CountFrom(selectedRun);
             race.interactable = selectedRun != null;
             raceLabel.text = $"RACE {entry.name}  {(player.UsingGamepad ? "[A]" : "[ENTER]")}";
             bool hasOwn = run.State == RunManager.RunState.Finished;
             if (!hasOwn || index == ownRank)
             {
                 compareTitle.text = entry.name;
-                compareChart.Show(entry.name, entry.route);
+                compareChart.Show(entry.name, entry.route, entry.Counts);
                 return;
             }
             compareTitle.text = $"YOU VS {entry.name}";
-            compareChart.Show("YOU", run.Route, entry.name, entry.route);
+            compareChart.Show("YOU", run.Route, run.Counts, entry.name, entry.route, entry.Counts);
         }
 
         void ReadSelection()
@@ -293,10 +299,14 @@ namespace Flickstep
                 ? $"{(seconds < 0f ? "-" : "+")}{Mathf.Abs(seconds):0.00} VS {opponent}"
                 : "YOUR GHOST IS NOW THE ONE TO BEAT";
             gap.color = isAhead ? aheadColor : behindColor;
-            shots.text = run.Shots.ToString();
-            headshots.text = $"{run.HeadshotRate * 100f:0}%";
-            bullseyes.text = $"{run.BullseyeRate * 100f:0}%";
-            resultChart.Show("YOU", run.Route);
+            ShotCounts counts = run.Counts;
+            shots.text = counts.all.ToString();
+            headshots.text = counts.headshots.ToString();
+            bodyHits.text = counts.bodyHits.ToString();
+            perfect.text = counts.perfect.ToString();
+            clean.text = counts.clean.ToString();
+            hit.text = counts.hit.ToString();
+            resultChart.Show("YOU", run.Route, counts);
             entryHelp.text = player.UsingGamepad
                 ? "D-PAD  PICK LETTERS      A  SAVE      B  SKIP"
                 : "ENTER  SAVE      ESC  SKIP";
@@ -316,7 +326,7 @@ namespace Flickstep
             PlayerController.SetCursorCaptured(false);
 
             compareTitle.text = hasOwn ? "YOUR RUN" : "NO RUNS YET";
-            compareChart.Show("YOU", run.Route);
+            compareChart.Show("YOU", run.Route, run.Counts);
             // The most useful run to look at first is the fastest one that is not your own.
             // Further down, it is the next one to beat.
             selectedRun = null;

@@ -23,7 +23,7 @@ namespace Flickstep.EditorTools
         public static readonly Color Muted = Hex("8FA3BA");
 
         public static Material Top, Slab, Wall, Prop, Trim, Glow, Screen, Cloud, StormCloud, Skyline;
-        public static Material Enemy, EnemyPassed, Flash, TargetInk, TargetWhite, TargetGray, TargetRed, Ghost, Gun, GunLight, GunDark, Tracer, Banner, TargetShards;
+        public static Material Enemy, Flash, TargetInk, TargetWhite, TargetGray, TargetRed, Ghost, Gun, GunLight, GunDark, Tracer, Banner, TargetShards;
 
         public static void CreateMaterials()
         {
@@ -35,7 +35,6 @@ namespace Flickstep.EditorTools
             StormCloud = Lit("Storm Cloud", Hex("56657A"));
             Skyline = Lit("Skyline", Hex("13233D"));
             Enemy = Lit("Enemy", Red, Hex("D41C1C"));
-            EnemyPassed = Lit("Enemy Passed", Hex("5B6B80"));
             Trim = Unlit("Trim", Cyan * 1.7f);
             Glow = Unlit("Glow", Hex("D8F3FF") * 1.4f);
             Screen = Unlit("Screen", Hex("0B1626"));
@@ -136,11 +135,18 @@ namespace Flickstep.EditorTools
             return shape;
         }
 
-        /// <summary>A box between two corners. Static, for the level.</summary>
+        /// <summary>A box between two corners, in world space. Static, for the level. A copy of the block prefab for its material.</summary>
         public static GameObject Box(string name, Transform parent, Vector3 min, Vector3 max, Material material, bool solid = true)
         {
-            GameObject box = Shape(name, PrimitiveType.Cube, parent, (min + max) / 2f, max - min, material, solid);
-            box.isStatic = true;
+            GameObject box = Prefabs.Add($"Blocks/{material.name}{(solid ? "" : " (no collider)")}", parent, () =>
+            {
+                GameObject block = Shape(material.name, PrimitiveType.Cube, null, Vector3.zero, Vector3.one, material, solid);
+                block.isStatic = true;
+                return block;
+            });
+            box.name = name;
+            box.transform.position = (min + max) / 2f;
+            box.transform.localScale = max - min;
             return box;
         }
 
@@ -193,11 +199,28 @@ namespace Flickstep.EditorTools
         /// <summary>A solid decoration. Its collider follows the shape, so the level check notices props that block a view.</summary>
         public static GameObject PropModel(string name, Transform parent, Vector3 position, float yaw)
         {
-            GameObject prop = Model(name, parent);
+            GameObject prop = Prefabs.Add($"Props/{name}", parent, () =>
+            {
+                GameObject model = Model(name, null);
+                foreach (MeshFilter part in model.GetComponentsInChildren<MeshFilter>()) part.gameObject.AddComponent<MeshCollider>();
+                return Still(model);
+            });
             prop.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-            foreach (MeshFilter part in prop.GetComponentsInChildren<MeshFilter>()) part.gameObject.AddComponent<MeshCollider>();
-            foreach (Transform part in prop.GetComponentsInChildren<Transform>()) part.gameObject.isStatic = true;
             return prop;
+        }
+
+        public static GameObject CloudModel(int kind, Transform parent, Material material) =>
+            Prefabs.Add($"Props/{material.name} {kind}", parent, () =>
+            {
+                GameObject cloud = Model($"Cloud{kind}", null, material);
+                NoShadows(cloud);
+                return Still(cloud);
+            });
+
+        static GameObject Still(GameObject model)
+        {
+            foreach (Transform part in model.GetComponentsInChildren<Transform>()) part.gameObject.isStatic = true;
+            return model;
         }
 
         /// <summary>Unity's default humanoid, for the enemy and the ghost. Posed by <see cref="EnemyPose"/>.</summary>

@@ -16,10 +16,11 @@ namespace Flickstep
         const float HoldAtFinish = 2.5f;
         const float Volume = 0.35f;
         const float MouseWake = 4f;
+        /// <summary>A mouse lying still can report tiny movements, which must not keep the replay away.</summary>
+        const float MouseJitter = 2f;
 
         public RunManager run;
         public PlayerController player;
-        public FinishScreen screen;
         [Tooltip("The camera frame. Shown only during a replay.")]
         public GameObject frame;
         public Graphic recordDot;
@@ -28,7 +29,7 @@ namespace Flickstep
         [Tooltip("Seconds without input before the replay starts.")]
         [Min(1f)] public float startAfter = 20f;
         [Tooltip("Seconds without input before an abandoned run or page is closed.")]
-        [Min(1f)] public float giveUpAfter = 60f;
+        [Min(1f)] public float giveUpAfter = 30f;
 
         Enemy[] enemies;
         RunRecord record;
@@ -46,7 +47,7 @@ namespace Flickstep
         void Update()
         {
             // Any movement counts as someone being there, but it takes more than a bumped table to end a replay.
-            bool touched = WasTouched(frame.activeSelf ? MouseWake : 0f);
+            bool touched = WasTouched(frame.activeSelf ? MouseWake : MouseJitter);
             if (!frame.activeSelf && run.Shots != shotsSeen) touched = true;
             shotsSeen = run.Shots;
             idleFor = touched ? 0f : idleFor + Time.deltaTime;
@@ -62,12 +63,11 @@ namespace Flickstep
             {
                 if (idleFor >= startAfter) Begin();
             }
-            // Someone walked away, so make room for the next person.
+            // Someone walked away. The replay follows at once, since the wait for it is over as well.
             else if (idleFor >= giveUpAfter)
             {
-                idleFor = 0f;
-                if (screen.Current == FinishScreen.Page.Result) screen.SkipSaving();
-                else run.Race(null);
+                run.Race(null);
+                shotsSeen = 0;
             }
         }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace Flickstep
@@ -12,8 +13,18 @@ namespace Flickstep
         [Tooltip("Names the file with the full run, for racing its ghost.")]
         public string id;
         public float time;
-        public int shots;
+        public int shots, headshots, bodyHits;
         public List<RoutePoint> route = new();
+
+        public ShotCounts Counts => new(shots, headshots, bodyHits, route);
+
+        /// <summary>Runs saved before head and body shots were counted still have every shot in their recording.</summary>
+        public void CountFrom(RunRecord record)
+        {
+            if (headshots + bodyHits > 0) return;
+            headshots = record.shots.Count(shot => shot.hit && shot.kind == HitKind.Head);
+            bodyHits = record.shots.Count(shot => shot.hit && shot.kind == HitKind.Body);
+        }
     }
 
     /// <summary>The fastest saved runs, kept on this machine.</summary>
@@ -57,7 +68,7 @@ namespace Flickstep
     {
         // The level version is part of the name, so times and ghosts from an older layout are never raced.
         // Raise it whenever the route changes.
-        const int LevelVersion = 8;
+        const int LevelVersion = 11;
 
         public static readonly string BestRunName = $"best-run-v{LevelVersion}.json";
         public static readonly string LeaderboardName = $"leaderboard-v{LevelVersion}.json";

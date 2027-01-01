@@ -42,6 +42,13 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 | 26 | "convert the 3D targets back to 2D. Honestly, the 2D are more clean and easier to recognize and see." | Back to flat rings and flat broken pieces. The cracks on a damaged target now stop before the red center, so the next shot is easy to aim. |
 | 27 | "remove the having to hit the target twice if we dont hit the bullseye" | Any hit breaks a target again. Accuracy decides how fast you zip. |
 | 28 | "make the leaderboard have a top 100 score", and an animation for the top 10, the top 5 and the highest score before the leaderboard. | A list that scrolls and opens at your own run. The rank rolls down from 100, then slams in blue, silver or gold with confetti and a fanfare. On the first try the confetti was simulated but never drawn, because it had no canvas renderer. A screenshot showed it, and a test now checks that it is drawn. |
+| 29 | "make non perfect hits 20% slower for the zipping" | White went from 1x to 0.8x and gray from 1.25x to 1x. Red stays at 2x. |
+| 30 | "remove one enemy from each non-shortcut section and then add one more section overall" | 20 enemies on the main route instead of 24, plus the five shortcuts. The new section, Signal Yard, sits between the Relay Towers and the Main Stage. The blockers were worked out again so nobody can skip ahead by accident. |
+| 31 | "make all the objects prefabs and clean up the entire unity scene" | 1,114 loose objects became 15 prefabs and one parent, and the scene file went from 3.3 MB to 75 KB. The first rebuild over existing prefabs lost the link to the finish target, because Unity replaces nested objects when it overwrites a prefab. A check that compares links before and after caught it. |
+| 32 | "remove all the shortcut sections... Just make everything linear, start to finish, with one target after another", after real playtesters found two things to shoot at confusing. | All five shortcuts are gone, along with their rules, windows and chart marks. The route was laid out again so that shots vary from 11 to 42 meters instead of mostly 14 to 26. From every spot, only the next enemy can be seen. |
+| 33 | "keep track of hits and headshots... record all shots, perfect, clean, hit, body hit, and headshot" | All six are saved with each run and shown on the result page and under the chart. Runs saved earlier are counted from their recording. |
+| 34 | "is the afk replay working?" | It played correctly, but after a finished run it took over two minutes to start, because each page had its own 60-second wait. It now takes 30 seconds from anywhere. A tiny mouse jitter could also keep it from starting, so that is ignored. |
+| 35 | Pasted an error: "The variable finishTarget of RunManager has not been assigned." | The saved link to the finish target broke when the AI rebuilt the prefabs while the scene was open in Unity. The game now finds the finish target itself when it starts, like it already did for enemies. The error was reproduced with the old scene first, and all tests pass with both the old and the new one. |
 
 ## Challenges and fixes
 
@@ -69,13 +76,11 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 
 **Fix:** `PlaytestBots` are simulated players with a reaction time, flicks that take longer for smaller and further targets (Fitts's law), and aim error that grows with the size of the flick.
 
-| Simulated player | Main route | With shortcuts |
-| --- | --- | --- |
-| First-timer | 66 s | |
-| Regular | 42 s | 30 s |
-| Pro | 25 s | 18 s |
-
-A pro on the main route beats a regular who takes every shortcut, so aim still matters more than knowing the skips.
+| Simulated player | Time |
+| --- | --- |
+| First-timer | 60 s |
+| Regular | 37 s |
+| Pro | 22 s |
 
 These are estimates from a model, not real people, and they cannot say whether the game is fun.
 
@@ -166,7 +171,7 @@ To be filled in by me, since only I can answer these:
 
 | | |
 | --- | --- |
-| ![Start](docs/start.jpg) | ![A shortcut window](docs/shortcut.jpg) |
-| ![Storm Gap, with the ghost](docs/storm-gap.jpg) | ![Main stage](docs/main-stage.jpg) |
+| ![Start](docs/start.jpg) | ![Signal Yard](docs/signal-yard.jpg) |
+| ![Storm Gap](docs/storm-gap.jpg) | ![Main stage](docs/main-stage.jpg) |
 | ![Comparing runs](docs/compare.jpg) | ![Smash](docs/smash.jpg) |
 | ![The best run playing back](docs/replay.jpg) | |

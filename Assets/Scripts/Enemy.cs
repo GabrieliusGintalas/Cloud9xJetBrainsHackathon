@@ -8,7 +8,7 @@ namespace Flickstep
     [DefaultExecutionOrder(-10)]
     public class Enemy : MonoBehaviour
     {
-        enum State { Standing, TargetUp, Cleared, Passed }
+        enum State { Standing, TargetUp, Cleared }
 
         /// <summary>Also the player's standing eye height.</summary>
         public const float HeadHeight = 1.95f;
@@ -19,12 +19,6 @@ namespace Flickstep
         public int order;
         [Tooltip("Assigned once by the level builder, so it is the same on every run.")]
         public TargetPosition targetPosition;
-
-        [Header("Shortcut (0 = part of the main route)")]
-        [Tooltip("The enemy this shortcut leads to. Everything in between can be skipped.")]
-        public int exitOrder;
-        [Tooltip("Smaller targets are harder to hit.")]
-        [Range(0.3f, 1f)] public float targetSize = 1f;
 
         [Header("Strafing (0 = stands still)")]
         [Tooltip("How far it slides to each side, along its local X axis.")]
@@ -42,10 +36,6 @@ namespace Flickstep
         public Renderer[] skins;
         public Material skinMaterial;
         public Material flashMaterial;
-        [Tooltip("Shown once the player is further along the route.")]
-        public Material passedMaterial;
-        [Tooltip("The head and body.")]
-        public Collider[] hitColliders;
         public float targetRadius = 0.34f;
         [Tooltip("Turns to face the player. Holds the five target points.")]
         public Transform targetPivot;
@@ -62,7 +52,6 @@ namespace Flickstep
         int bodyHits;
         float flashLeft;
 
-        public bool IsShortcut => exitOrder > 0;
         public bool IsStanding => state == State.Standing;
         public bool IsTargetUp => state == State.TargetUp;
 
@@ -75,26 +64,6 @@ namespace Flickstep
 
         /// <summary>Puts the enemy back as it was at the start of a run.</summary>
         public void ResetForRun() => Stand();
-
-        /// <summary>The player is already further along. Still there, but grayed out and no longer in the way of a shot.</summary>
-        public void Pass()
-        {
-            if (state != State.Standing)
-            {
-                SetState(State.Cleared);
-                return;
-            }
-            state = State.Passed;
-            pose.Velocity = Vector3.zero;
-            flashLeft = 0f;
-            SetSkin(passedMaterial);
-            SetHittable(false);
-        }
-
-        void SetHittable(bool hittable)
-        {
-            foreach (Collider part in hitColliders) part.enabled = hittable;
-        }
 
         /// <summary>Used to play back a recorded shot.</summary>
         public Hitbox GetHitbox(HitKind kind)
@@ -179,7 +148,6 @@ namespace Flickstep
             bodyHits = 0;
             flashLeft = 0f;
             SetSkin(skinMaterial);
-            SetHittable(true);
             transform.position = home;
             if (strafeDistance > 0f) Strafe();
             SetState(State.Standing);
@@ -218,7 +186,7 @@ namespace Flickstep
             Vector3 eye = run.player.EyePosition;
             target.position = GetTargetPoint(eye, out float scale);
             target.rotation = Quaternion.LookRotation(target.position - eye);
-            target.localScale = Vector3.one * (scale * targetSize);
+            target.localScale = Vector3.one * scale;
         }
     }
 }

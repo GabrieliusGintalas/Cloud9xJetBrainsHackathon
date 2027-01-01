@@ -12,6 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3cf727d995c27402c812f87f618ca784, type: 3}
   m_Name: GameTuning
   m_EditorClassIdentifier: Flickstep::Flickstep.GameTuning
+  hitZipSpeed: 0.8
+  cleanZipSpeed: 1
+  perfectZipSpeed: 2
   missDelay: 0.3
   bodyShotsToDrop: 2
   targetGrowDistance: 14

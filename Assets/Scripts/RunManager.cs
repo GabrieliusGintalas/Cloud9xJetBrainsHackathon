@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Flickstep
@@ -18,14 +19,17 @@ namespace Flickstep
         public Ghost ghost;
         public GameAudio sounds;
         public HitEffects effects;
-        [Tooltip("Appears once the player stands on the last enemy's spot.")]
-        public GameObject finishTarget;
 
         Enemy[] enemies = Array.Empty<Enemy>();
         int lastOrder;
         Enemy here;
         int headHits, bodyHits, targetHits;
 
+        /// <summary>
+        /// Appears once the player stands on the last enemy's spot. Looked up like the enemies, because a saved link
+        /// into a section breaks whenever that section is built again.
+        /// </summary>
+        public GameObject FinishTarget { get; private set; }
         public RunState State { get; private set; }
         public float RunTime { get; private set; }
         public IReadOnlyList<Enemy> Enemies => enemies;
@@ -45,6 +49,7 @@ namespace Flickstep
 
         public int Shots { get; private set; }
         public int Bullseyes { get; private set; }
+        public ShotCounts Counts => new(Shots, headHits, bodyHits, Route);
         public float BullseyeRate => targetHits == 0 ? 0f : Bullseyes / (float)targetHits;
         /// <summary>While true, the restart key types a letter instead.</summary>
         public bool IsEnteringName { get; set; }
@@ -62,7 +67,8 @@ namespace Flickstep
                 enemy.Initialize(this);
                 lastOrder = Mathf.Max(lastOrder, enemy.order);
             }
-            finishTarget.SetActive(false);
+            FinishTarget = FindObjectsByType<Hitbox>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(box => box.kind == HitKind.Finish).gameObject;
+            FinishTarget.SetActive(false);
             ghost.BeginRun();
         }
 
@@ -118,11 +124,7 @@ namespace Flickstep
             ghost.AddSample();
             effects.ClearParticles();
             here = spot;
-            // Skipped enemies stay where they are, but shooting them would only lead backwards.
-            foreach (Enemy enemy in enemies)
-                if (enemy.order < spot.order) enemy.Pass();
-
-            finishTarget.SetActive(spot.order == lastOrder);
+            FinishTarget.SetActive(spot.order == lastOrder);
         }
 
         /// <summary>Where the player should be looking: an open target, the finish, or the next enemy on the route.</summary>
@@ -139,7 +141,7 @@ namespace Flickstep
             Enemy from = player.ZipSpot != null ? player.ZipSpot : here;
             if (from != null && from.order == lastOrder)
             {
-                point = finishTarget.transform.position;
+                point = FinishTarget.transform.position;
                 return true;
             }
             Enemy next = GetNext(from);
@@ -148,13 +150,13 @@ namespace Flickstep
             return true;
         }
 
-        /// <summary>The enemy that follows on the main route, or null after the last one. Null as input means the start.</summary>
+        /// <summary>The enemy that follows, or null after the last one. Null as input means the start.</summary>
         Enemy GetNext(Enemy from)
         {
-            int atLeast = from == null ? 0 : from.IsShortcut ? from.exitOrder : from.order + 1;
+            int after = from == null ? 0 : from.order;
             Enemy next = null;
             foreach (Enemy enemy in enemies)
-                if (!enemy.IsShortcut && enemy.order >= atLeast && (next == null || enemy.order < next.order)) next = enemy;
+                if (enemy.order > after && (next == null || enemy.order < next.order)) next = enemy;
             return next;
         }
 
@@ -162,7 +164,7 @@ namespace Flickstep
         {
             if (!IsClockRunning) return;
             sounds.Finish();
-            finishTarget.SetActive(false);
+            FinishTarget.SetActive(false);
             // A replay must not count as a run.
             if (State == RunState.Replaying) return;
             State = RunState.Finished;
@@ -196,7 +198,7 @@ namespace Flickstep
             IsEnteringName = false;
             effects.ClearAll();
             GapToGhost = null;
-            finishTarget.SetActive(false);
+            FinishTarget.SetActive(false);
             sounds.ResetChain();
             player.ResetToStart();
             foreach (Enemy enemy in enemies) enemy.ResetForRun();

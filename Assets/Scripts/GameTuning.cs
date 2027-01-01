@@ -7,14 +7,16 @@ namespace Flickstep
     public class GameTuning : ScriptableObject
     {
         [Header("Core loop (seconds)")]
-        [Tooltip("For a plain hit. The part of every zip that does not depend on distance.")]
+        [Tooltip("At a speed of 1. The part of every zip that does not depend on distance.")]
         [Min(0.01f)] public float zipBaseTime = 0.42f;
-        [Tooltip("For a plain hit. Added per meter, so long shortcuts are not free.")]
+        [Tooltip("At a speed of 1. Added per meter, so long shots take longer.")]
         [Min(0f)] public float zipTimePerMeter = 0.008f;
-        [Tooltip("How many times faster a clean hit travels than a plain one.")]
-        [Min(1f)] public float cleanZipSpeed = 1.25f;
-        [Tooltip("How many times faster a perfect hit travels than a plain one.")]
-        [Min(1f)] public float perfectZipSpeed = 2f;
+        [Tooltip("How fast a plain hit zips. A speed of 2 is twice as fast as a speed of 1.")]
+        [Min(0.1f)] public float hitZipSpeed = 0.8f;
+        [Tooltip("How fast a clean hit zips.")]
+        [Min(0.1f)] public float cleanZipSpeed = 1f;
+        [Tooltip("How fast a perfect hit zips.")]
+        [Min(0.1f)] public float perfectZipSpeed = 2f;
         [Tooltip("A click this close to landing still counts, and fires on landing.")]
         [Min(0f)] public float shotBuffer = 0.15f;
         [Min(0f)] public float missDelay = 0.3f;

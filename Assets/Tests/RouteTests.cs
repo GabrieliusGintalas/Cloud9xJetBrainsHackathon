@@ -41,16 +41,16 @@ namespace Flickstep.Tests
         }
 
         [UnityTest]
-        public IEnumerator SafeRouteFinishesAndLeavesAGhost()
+        public IEnumerator RouteFinishesAndLeavesAGhost()
         {
             Assert.AreEqual(0f, run.RunTime);
-            yield return PlayRoute(e => !e.IsShortcut);
+            yield return PlayRoute();
             Assert.AreEqual(RunManager.RunState.Finished, run.State);
             Assert.AreEqual(1f, run.HeadshotRate);
             Assert.IsNull(run.GapToGhost);
             Assert.AreEqual(run.RunTime, RunRecord.LoadBest().time, 0.001f);
             Assert.AreEqual(1f, run.BullseyeRate);
-            Assert.AreEqual(enemies.Count(e => !e.IsShortcut) * 2 + 1, run.Shots);
+            Assert.AreEqual(enemies.Length * 2 + 1, run.Shots);
 
             var screen = Object.FindAnyObjectByType<FinishScreen>();
             Assert.IsTrue(run.effects.smashes.Any(s => s.IsPlaying), "The finish target should break");
@@ -69,7 +69,10 @@ namespace Flickstep.Tests
             LeaderboardEntry saved = Leaderboard.Load().entries.Single();
             Assert.AreEqual("GABE", saved.name);
             Assert.AreEqual(shots, saved.shots);
-            Assert.AreEqual(enemies.Count(e => !e.IsShortcut) + 1, saved.route.Count, "The leaderboard must keep the route for the chart");
+            Assert.AreEqual(run.Counts, saved.Counts);
+            Assert.AreEqual((enemies.Length, 0, enemies.Length + 1, 0, 0),
+                (saved.Counts.headshots, saved.Counts.bodyHits, saved.Counts.perfect, saved.Counts.clean, saved.Counts.hit));
+            Assert.AreEqual(enemies.Length + 1, saved.route.Count, "The leaderboard must keep the route for the chart");
             Assert.AreEqual(Course.FinishOrder, saved.route[^1].order);
             yield return Capture("leaderboard");
 
@@ -88,17 +91,8 @@ namespace Flickstep.Tests
             run.Restart();
             yield return null;
             Assert.IsFalse(run.ghost.figure.activeSelf);
-            yield return PlayRoute(e => !e.IsShortcut, 0.05f);
+            yield return PlayRoute(0.05f);
             Assert.IsNotNull(run.GapToGhost);
-        }
-
-        [UnityTest]
-        public IEnumerator ShortcutFinishes()
-        {
-            yield return PlayRoute(e => !enemies.Any(s => s.IsShortcut && e.order > s.order && e.order < s.exitOrder));
-            Assert.AreEqual(enemies.Count(e => e.IsShortcut), run.Route.Count(p => Course.IsShortcut(p.order) && p.order < Course.FinishOrder));
-            Assert.AreEqual(RunManager.RunState.Finished, run.State);
-            Assert.AreEqual(Course.ShortcutCount, enemies.Count(e => e.IsShortcut));
         }
 
         [Test]
@@ -144,7 +138,7 @@ namespace Flickstep.Tests
             AimAt(Head(enemy));
             player.Shoot();
             yield return null;
-            Vector3 edge = enemy.target.position + Vector3.up * (enemy.targetRadius * 0.9f);
+            Vector3 edge = enemy.target.position + Vector3.up * (enemy.targetRadius * enemy.target.lossyScale.x * 0.9f);
             Quaternion pose = enemy.targetVisual.rotation;
             Vector3 place = enemy.target.position, size = enemy.targetVisual.lossyScale;
             yield return new WaitForSeconds(0.3f);
@@ -152,6 +146,7 @@ namespace Flickstep.Tests
             Assert.Less(Vector3.Angle(enemy.targetVisual.forward, enemy.target.position - player.EyePosition), 0.1f, "Targets face the player");
             Assert.Less(Vector3.Distance(place, enemy.target.position), 0.001f);
             Assert.Less(Vector3.Distance(size, enemy.targetVisual.lossyScale), 0.001f);
+            float distance = Vector3.Distance(player.EyePosition, Head(enemy));
             AimAt(edge);
             Physics.SyncTransforms();
             float miss = PlayerController.GetMiss(new Ray(player.EyePosition, player.transform.forward), enemy.target.GetComponent<Collider>());
@@ -161,9 +156,10 @@ namespace Flickstep.Tests
             Assert.AreEqual(0, run.Bullseyes);
             yield return null;
             Assert.AreEqual("HIT!", Object.FindAnyObjectByType<Hud>().callout.text);
-            float perfect = player.GetZipTime(ShotGrade.Perfect, 8f), edgeTime = player.GetZipTime(ShotGrade.Hit, 8f);
-            Assert.AreEqual(2f, edgeTime / perfect, 0.01f, "A perfect hit travels twice as fast");
-            Assert.AreEqual(1.25f, edgeTime / player.GetZipTime(ShotGrade.Clean, 8f), 0.01f);
+            float perfect = player.GetZipTime(ShotGrade.Perfect, distance), edgeTime = player.GetZipTime(ShotGrade.Hit, distance);
+            Assert.AreEqual(2f / 0.8f, edgeTime / perfect, 0.01f);
+            Assert.AreEqual(2f, player.GetZipTime(ShotGrade.Clean, distance) / perfect, 0.01f, "A perfect hit travels twice as fast as a clean one");
+            Assert.AreEqual(1.25f, edgeTime / player.GetZipTime(ShotGrade.Clean, distance), 0.01f);
             yield return new WaitForSeconds(perfect);
             Assert.IsTrue(player.IsZipping, "An edge hit must take longer than a bullseye");
             yield return new WaitForSeconds(edgeTime - perfect);
@@ -192,11 +188,11 @@ namespace Flickstep.Tests
             {
                 run.Restart();
                 yield return null;
-                Enemy enemy = enemies.First(e => !e.IsShortcut), next = enemies.Where(e => !e.IsShortcut).ElementAt(1);
+                Enemy enemy = enemies[0], next = enemies[1];
                 AimAt(Head(enemy));
                 player.Shoot();
                 yield return null;
-                AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * offset));
+                AimAt(enemy.target.position + Vector3.up * (enemy.targetRadius * enemy.target.lossyScale.x * offset));
                 player.Shoot();
                 Assert.IsTrue(player.IsZipping, $"{offset} from the center");
                 Assert.IsTrue(next.IsStanding, "The next enemy always needs its own headshot");
@@ -211,7 +207,9 @@ namespace Flickstep.Tests
             Assert.IsFalse(arrow.IsShowing, "The first enemy is straight ahead");
             foreach (float yaw in new[] { 90f, -90f, 170f })
             {
-                player.SetLook(yaw, 0f);
+                // Measured from the enemy, which is not straight ahead.
+                float toEnemy = Quaternion.LookRotation(Head(enemies[0]) - player.EyePosition).eulerAngles.y;
+                player.SetLook(toEnemy + yaw, 0f);
                 yield return null;
                 Assert.IsTrue(arrow.IsShowing);
                 Assert.AreEqual(yaw > 0f, arrow.rectTransform.localPosition.x < 0f, "It must point back to the enemy");
@@ -242,13 +240,20 @@ namespace Flickstep.Tests
             yield return new WaitForSeconds(player.tuning.missDelay + 0.05f);
             AimAt(enemies[0].transform.position + Vector3.up * 0.9f);
             player.Shoot();
-            yield return PlayRoute(e => !enemies.Any(s => s.IsShortcut && e.order > s.order && e.order < s.exitOrder), 0.12f);
+            yield return PlayRoute(0.12f);
             var screen = Object.FindAnyObjectByType<FinishScreen>();
             yield return WaitForResult(screen);
             foreach (char letter in "rival") screen.OnTextInput(letter);
             screen.SaveScore();
             float time = run.RunTime;
             int shots = run.Shots, perfect = run.Bullseyes;
+            ShotCounts counts = run.Counts;
+            Assert.AreEqual(1, counts.bodyHits);
+            Assert.AreEqual(1, counts.all - counts.headshots - counts.bodyHits - counts.perfect - counts.clean - counts.hit, "Whatever is not counted missed");
+            LeaderboardEntry old = Leaderboard.Load().entries.Single();
+            old.headshots = old.bodyHits = 0;
+            old.CountFrom(RunRecord.LoadFor(old));
+            Assert.AreEqual(counts, old.Counts, "Runs saved before the counts are counted from their recording");
             var route = run.Route;
             yield return null;
             yield return Capture("race");
@@ -287,9 +292,26 @@ namespace Flickstep.Tests
             Assert.AreEqual(1f, AudioListener.volume);
         }
 
+        [UnityTest]
+        public IEnumerator BestRunPlaysAfterSomeoneWalksAway()
+        {
+            yield return PlayRoute();
+            var screen = Object.FindAnyObjectByType<FinishScreen>();
+            var replay = Object.FindAnyObjectByType<ReplayView>();
+            yield return WaitForResult(screen);
+            for (float waited = 0f; !replay.frame.activeSelf && waited < replay.giveUpAfter + 1f; waited += Time.deltaTime) yield return null;
+            Assert.AreEqual(RunManager.RunState.Replaying, run.State, "One wait is enough, whatever page was left open");
+            Assert.AreEqual(FinishScreen.Page.Hidden, screen.Current);
+            float end = run.Best.time;
+            while (run.RunTime < end) yield return null;
+            yield return new WaitForSeconds(4f);
+            Assert.AreEqual(RunManager.RunState.Replaying, run.State, "It must loop");
+            Assert.Less(run.RunTime, end);
+        }
+
         IEnumerator PlayUpTo(int count)
         {
-            foreach (Enemy enemy in enemies.Where(e => !e.IsShortcut).Take(count))
+            foreach (Enemy enemy in enemies.Take(count))
             {
                 AimAt(Head(enemy));
                 player.Shoot();
@@ -323,7 +345,7 @@ namespace Flickstep.Tests
                 board.Save();
                 run.Restart();
                 yield return null;
-                yield return PlayRoute(e => !e.IsShortcut);
+                yield return PlayRoute();
                 for (float waited = 0f; screen.Current == FinishScreen.Page.Hidden && waited < 3f; waited += Time.deltaTime) yield return null;
 
                 bool celebrated = tier != Celebration.Tier.None;
@@ -364,36 +386,36 @@ namespace Flickstep.Tests
         public IEnumerator LeaderboardComparesRuns()
         {
             var board = new Leaderboard();
-            board.Add(Entry("SAFE", 1.6f, e => !e.IsShortcut));
-            board.Add(Entry("RISKY", 1.7f, e => !enemies.Any(s => s.IsShortcut && e.order > s.order && e.order < s.exitOrder)));
+            board.Add(Entry("SLOW", 1.7f));
+            board.Add(Entry("RIVAL", 1.3f));
             board.Save();
             var screen = Object.FindAnyObjectByType<FinishScreen>();
             screen.OpenBeforeRun();
             yield return null;
             Assert.AreEqual(FinishScreen.Page.Leaderboard, screen.Current);
-            StringAssert.Contains("SHORTCUTS", screen.compareChart.readout.text);
+            StringAssert.Contains("PERFECT", screen.compareChart.readout.text);
             player.SetLook(0f, 0f);
             yield return Capture("scores-before-run");
             screen.Close();
 
-            yield return PlayRoute(e => !e.IsShortcut, 0.35f);
+            yield return PlayRoute(0.35f);
             yield return WaitForResult(screen);
             foreach (char letter in "gabe") screen.OnTextInput(letter);
             screen.SaveScore();
-            screen.Select(Leaderboard.Load().entries.FindIndex(e => e.name == "RISKY"));
-            Assert.AreEqual("YOU VS RISKY", screen.compareTitle.text);
+            screen.Select(Leaderboard.Load().entries.FindIndex(e => e.name == "RIVAL"));
+            Assert.AreEqual("YOU VS RIVAL", screen.compareTitle.text);
             yield return Capture("compare");
             Mesh drawn = screen.compareChart.canvasRenderer.GetMesh();
             Assert.IsTrue(drawn != null && drawn.vertexCount > 500, "The chart must draw both runs");
 
-            LeaderboardEntry Entry(string name, float pace, System.Func<Enemy, bool> onRoute)
+            LeaderboardEntry Entry(string name, float pace)
             {
                 var random = new System.Random(5);
                 float time = 0f;
-                var route = enemies.Where(onRoute).Select(e => new RoutePoint
+                var route = enemies.Select(e => new RoutePoint
                     { time = time += pace * (0.7f + 0.6f * (float)random.NextDouble()), order = e.order, grade = (ShotGrade)random.Next(3) }).ToList();
                 route.Add(new RoutePoint { time = time += 1f, order = Course.FinishOrder, grade = ShotGrade.Clean });
-                return new LeaderboardEntry { name = name, time = time, shots = route.Count * 2, route = route };
+                return new LeaderboardEntry { name = name, time = time, shots = route.Count * 2 + 9, headshots = enemies.Length - 3, bodyHits = 6, route = route };
             }
         }
 
@@ -454,26 +476,26 @@ namespace Flickstep.Tests
             Assert.AreEqual(100, Leaderboard.Size);
         }
 
-        IEnumerator PlayRoute(System.Func<Enemy, bool> onRoute, float pause = 0f)
+        IEnumerator PlayRoute(float pause = 0f)
         {
-            foreach (Enemy enemy in enemies.Where(onRoute))
+            foreach (Enemy enemy in enemies)
             {
                 if (pause > 0f) yield return new WaitForSeconds(pause);
                 AimAt(Head(enemy));
-                if (enemy.order >= 20) yield return Capture($"enemy-{enemy.order}");
+                if (enemy.order >= 10) yield return Capture($"enemy-{enemy.order}");
                 AimAt(Head(enemy));
                 player.Shoot();
                 Assert.IsTrue(enemy.IsTargetUp, $"Headshot on {enemy.name} from {player.EyePosition}");
                 Vector3 spot = enemy.transform.position + Vector3.up * Enemy.HeadHeight;
                 if (enemy.order is 10 or 200) yield return Capture($"drop-{enemy.order}");
                 yield return new WaitForSeconds(0.1f);
-                if (enemy.order is 20 or 25 or 65 or 80 or 110 or 145 or 185) yield return Capture($"target-{enemy.order}");
+                if (enemy.order is 10 or 50 or 80 or 120 or 140 or 150) yield return Capture($"target-{enemy.order}");
                 AimAt(enemy.target.position);
                 float yaw = player.transform.eulerAngles.y;
                 player.Shoot();
                 Assert.IsTrue(player.IsZipping, $"Target of {enemy.name}");
                 Assert.IsTrue(run.effects.smashes.Any(s => s.IsPlaying), "The target should break");
-                if (enemy.order is 20 or 110)
+                if (enemy.order is 10 or 80)
                 {
                     yield return Capture($"smash-{enemy.order}-1");
                     yield return null;
@@ -485,7 +507,7 @@ namespace Flickstep.Tests
                 Assert.Less(Vector3.Distance(spot, player.EyePosition), 0.001f);
                 Assert.AreEqual(yaw, player.transform.eulerAngles.y, 0.01f, "The camera must not turn");
             }
-            AimAt(run.finishTarget.transform.position);
+            AimAt(run.FinishTarget.transform.position);
             yield return Capture("finish-target");
             player.Shoot();
             yield return null;

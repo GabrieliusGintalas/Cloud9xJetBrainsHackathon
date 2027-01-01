@@ -50,7 +50,6 @@ namespace Flickstep.EditorTools
             var replay = canvas.AddComponent<ReplayView>();
             replay.run = run;
             replay.player = player;
-            replay.screen = canvas.GetComponent<FinishScreen>();
             RectTransform frame = Group("Replay", canvas.transform);
             replay.frame = frame.gameObject;
 
@@ -182,9 +181,12 @@ namespace Flickstep.EditorTools
             screen.title = Label("Title", page, Top, new Vector2(0f, -44f), new Vector2(860f, 60f), 54, TextAnchor.MiddleCenter, bold, Art.Cyan);
             screen.resultTime = Label("Time", page, Top, new Vector2(0f, -96f), new Vector2(860f, 190f), 190, TextAnchor.MiddleCenter, bold, Color.white);
             screen.gap = Label("Gap", page, Top, new Vector2(0f, -286f), new Vector2(860f, 44f), 38, TextAnchor.MiddleCenter, plain, Art.Cyan);
-            screen.shots = Stat(page, -270f, "SHOTS");
-            screen.headshots = Stat(page, 0f, "HEADSHOTS");
-            screen.bullseyes = Stat(page, 270f, "PERFECT");
+            screen.shots = Stat(page, 0, "SHOTS", Art.Muted);
+            screen.headshots = Stat(page, 1, "HEADSHOTS", Art.Muted);
+            screen.bodyHits = Stat(page, 2, "BODY HITS", Art.Muted);
+            screen.perfect = Stat(page, 3, "PERFECT", GradeColors[2]);
+            screen.clean = Stat(page, 4, "CLEAN", GradeColors[1]);
+            screen.hit = Stat(page, 5, "HIT", GradeColors[0]);
 
             Label("Name Label", page, Top, new Vector2(0f, -500f), new Vector2(560f, 34f), 28, TextAnchor.MiddleLeft, plain, Art.Muted).text = "ENTER YOUR NAME";
             Image field = Box("Name Field", page, Top, new Vector2(0f, -538f), new Vector2(560f, 84f), FieldColor);
@@ -317,17 +319,15 @@ namespace Flickstep.EditorTools
         {
             string[] names = { "HIT", "CLEAN", "PERFECT" };
             const float legendY = -112f;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < names.Length; i++)
             {
-                // Best first, then the shortcut shape.
-                bool shortcut = i == 3;
+                // Best first.
                 float x = -350f + i * 160f;
-                RectTransform mark = Box("Key", parent, Top, new Vector2(x, legendY - 9f), Vector2.one * 14f, shortcut ? Art.Muted : GradeColors[2 - i]).rectTransform;
+                RectTransform mark = Box("Key", parent, Top, new Vector2(x, legendY - 9f), Vector2.one * 14f, GradeColors[2 - i]).rectTransform;
                 mark.pivot = Center;
-                if (shortcut) mark.localRotation = Quaternion.Euler(0f, 0f, 45f);
-                else mark.GetComponent<Image>().sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+                mark.GetComponent<Image>().sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
                 Text key = Label("Key Label", parent, Top, new Vector2(x + 76f, legendY), new Vector2(120f, 18f), 26, TextAnchor.MiddleLeft, plain, Art.Paper);
-                key.text = shortcut ? "SHORTCUT" : names[2 - i];
+                key.text = names[2 - i];
             }
 
             var area = new GameObject("Chart", typeof(RectTransform));
@@ -350,7 +350,7 @@ namespace Flickstep.EditorTools
                 chart.timeLabels[i] = Label($"Time {i + 1}", area.transform, Top, Vector2.zero, new Vector2(80f, 30f), 24, TextAnchor.UpperCenter, plain, Art.Muted);
             chart.lineName = LineName("Line Name", 60f, Color.white, chart.lineColor);
             chart.otherLineName = LineName("Other Line Name", 22f, Art.Muted, chart.otherLineColor);
-            chart.readout = Label("Readout", parent, Top, new Vector2(0f, -164f - height - 48f), new Vector2(720f, 68f), 26, TextAnchor.UpperLeft, plain, Art.Paper);
+            chart.readout = Label("Readout", parent, Top, new Vector2(0f, -164f - height - 48f), new Vector2(720f, 68f), 24, TextAnchor.UpperLeft, plain, Art.Paper);
             chart.readout.horizontalOverflow = HorizontalWrapMode.Wrap;
             return chart;
 
@@ -377,11 +377,14 @@ namespace Flickstep.EditorTools
                 Label(cellName, row, Left, new Vector2(x, 0f), new Vector2(width, height), size, alignment, font, color);
         }
 
-        static Text Stat(Transform page, float x, string label)
+        /// <summary>One of six boxes in a row. The line under it is in the color the chart uses.</summary>
+        static Text Stat(Transform page, int place, string label, Color color)
         {
-            Image box = Box(label, page, Top, new Vector2(x, -354f), new Vector2(250f, 122f), FieldColor);
-            Label("Label", box.transform, Bottom, new Vector2(0f, 12f), new Vector2(250f, 30f), 26, TextAnchor.MiddleCenter, plain, Art.Muted).text = label;
-            return Label("Value", box.transform, Top, new Vector2(0f, -6f), new Vector2(250f, 74f), 64, TextAnchor.MiddleCenter, bold, Color.white);
+            const float width = 134f, step = 142f;
+            Image box = Box(label, page, Top, new Vector2((place - 2.5f) * step, -354f), new Vector2(width, 122f), FieldColor);
+            Box("Line", box.transform, Bottom, Vector2.zero, new Vector2(width, 4f), color);
+            Label("Label", box.transform, Bottom, new Vector2(0f, 12f), new Vector2(width, 30f), 26, TextAnchor.MiddleCenter, plain, Art.Muted).text = label;
+            return Label("Value", box.transform, Top, new Vector2(0f, -6f), new Vector2(width, 74f), 64, TextAnchor.MiddleCenter, bold, Color.white);
         }
 
         static Transform Panel(string name, Transform canvas, Vector2 size)
@@ -414,30 +417,40 @@ namespace Flickstep.EditorTools
         {
             string number = section.ToString("00");
             string name = Course.Sections[section - 1].name;
-            LoadFonts();
-            var sign = new GameObject($"Sign {number}", typeof(Canvas));
-            sign.transform.SetParent(parent, false);
-            var rect = (RectTransform)sign.transform;
-            rect.position = position;
-            rect.sizeDelta = new Vector2(600f, 300f);
-            rect.localScale = Vector3.one * (height / 300f);
-            sign.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-            Label("Number", rect, Top, Vector2.zero, new Vector2(600f, 210f), 230, TextAnchor.MiddleCenter, bold, Color.white).text = number;
-            Label("Name", rect, Bottom, Vector2.zero, new Vector2(600f, 80f), 70, TextAnchor.MiddleCenter, bold, Art.Cyan).text = name;
+            GameObject sign = Prefabs.Add("Props/Sign", parent, () =>
+            {
+                LoadFonts();
+                var blank = new GameObject("Sign", typeof(Canvas));
+                blank.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var area = (RectTransform)blank.transform;
+                area.sizeDelta = new Vector2(600f, 300f);
+                Label("Number", area, Top, Vector2.zero, new Vector2(600f, 210f), 230, TextAnchor.MiddleCenter, bold, Color.white).text = "00";
+                Label("Name", area, Bottom, Vector2.zero, new Vector2(600f, 80f), 70, TextAnchor.MiddleCenter, bold, Art.Cyan).text = "SECTION";
+                return blank;
+            });
+            sign.name = $"Sign {number}";
+            sign.transform.position = position;
+            sign.transform.localScale = Vector3.one * (height / 300f);
+            Text[] labels = sign.GetComponentsInChildren<Text>();
+            labels[0].text = number;
+            labels[1].text = name;
         }
 
         /// <summary>Always the original file in its original proportions, and unlit so its color never changes.</summary>
         public static void Logo(Transform parent, Vector3 position, float width)
         {
             var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(LogoPath);
-            var logo = new GameObject("Cloud9 Logo", typeof(Canvas));
-            logo.transform.SetParent(parent, false);
-            logo.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
-            var rect = (RectTransform)logo.transform;
-            rect.position = position;
-            rect.sizeDelta = sprite.rect.size;
-            rect.localScale = Vector3.one * (width / sprite.rect.width);
-            Box("Image", rect, Center, Vector2.zero, sprite.rect.size, Color.white).sprite = sprite;
+            GameObject logo = Prefabs.Add("Props/Cloud9 Logo", parent, () =>
+            {
+                var blank = new GameObject("Cloud9 Logo", typeof(Canvas));
+                blank.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var area = (RectTransform)blank.transform;
+                area.sizeDelta = sprite.rect.size;
+                Box("Image", area, Center, Vector2.zero, sprite.rect.size, Color.white).sprite = sprite;
+                return blank;
+            });
+            logo.transform.position = position;
+            logo.transform.localScale = Vector3.one * (width / sprite.rect.width);
         }
 
         // ---------------------------------------------------------------- Pieces

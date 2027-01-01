@@ -202,7 +202,7 @@ namespace Flickstep
             SetLook(sample.yaw, sample.pitch);
             run.NotifyShot();
             var shot = new Ray(transform.position, transform.forward);
-            Hitbox box = !sample.hit ? null : sample.kind == HitKind.Finish ? run.finishTarget.GetComponent<Hitbox>() : enemy.GetHitbox(sample.kind);
+            Hitbox box = !sample.hit ? null : sample.kind == HitKind.Finish ? run.FinishTarget.GetComponent<Hitbox>() : enemy.GetHitbox(sample.kind);
             Vector3 point = shot.GetPoint(box != null ? Vector3.Distance(shot.origin, box.transform.position) : ShotRange);
             weapon.Fire(point);
             Land(box, shot, point, sample.miss);
@@ -260,7 +260,7 @@ namespace Flickstep
             {
                 ShotGrade.Perfect => tuning.perfectZipSpeed,
                 ShotGrade.Clean => tuning.cleanZipSpeed,
-                _ => 1f
+                _ => tuning.hitZipSpeed
             };
             return (tuning.zipBaseTime + tuning.zipTimePerMeter * distance) / speed;
         }
