@@ -15,6 +15,7 @@ namespace Flickstep.EditorTools
 
         /// <summary>In the same order as ShotGrade. The pop-up text and the charts share them.</summary>
         static readonly Color[] GradeColors = { Art.Hex("FF5A4D"), Color.white, Art.Cyan };
+        static readonly Color HeadshotMark = Art.Hex("F0B429"), BodyMark = Art.Hex("8458F5");
 
         public const string LogoPath = "Assets/Brand/C9_Stacked_Mono_White.png";
         const string Disclaimer = "FAN-MADE HACKATHON PROJECT.  NOT OWNED OR ENDORSED BY CLOUD9 OR JETBRAINS.";
@@ -182,8 +183,8 @@ namespace Flickstep.EditorTools
             screen.resultTime = Label("Time", page, Top, new Vector2(0f, -96f), new Vector2(860f, 190f), 190, TextAnchor.MiddleCenter, bold, Color.white);
             screen.gap = Label("Gap", page, Top, new Vector2(0f, -286f), new Vector2(860f, 44f), 38, TextAnchor.MiddleCenter, plain, Art.Cyan);
             screen.shots = Stat(page, 0, "SHOTS", Art.Muted);
-            screen.headshots = Stat(page, 1, "HEADSHOTS", Art.Muted);
-            screen.bodyHits = Stat(page, 2, "BODY HITS", Art.Muted);
+            screen.headshots = Stat(page, 1, "HEADSHOTS", HeadshotMark);
+            screen.bodyHits = Stat(page, 2, "BODY HITS", BodyMark);
             screen.perfect = Stat(page, 3, "PERFECT", GradeColors[2]);
             screen.clean = Stat(page, 4, "CLEAN", GradeColors[1]);
             screen.hit = Stat(page, 5, "HIT", GradeColors[0]);
@@ -317,17 +318,22 @@ namespace Flickstep.EditorTools
         /// <summary>Sits under a page title, with room for labels on the left and below.</summary>
         static RunChart Chart(Transform parent, float height)
         {
-            string[] names = { "HIT", "CLEAN", "PERFECT" };
-            const float legendY = -112f;
-            for (int i = 0; i < names.Length; i++)
+            (string name, Color color, float x)[] keys =
             {
-                // Best first.
-                float x = -350f + i * 160f;
-                RectTransform mark = Box("Key", parent, Top, new Vector2(x, legendY - 9f), Vector2.one * 14f, GradeColors[2 - i]).rectTransform;
+                ("PERFECT", GradeColors[2], -350f), ("CLEAN", GradeColors[1], -222f), ("HIT", GradeColors[0], -116f),
+                ("HEADSHOT", HeadshotMark, -36f), ("BODY HIT", BodyMark, 108f)
+            };
+            const float legendY = -112f;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                // The marks have the shapes they have in the chart: dots, a diamond and a square.
+                float x = keys[i].x;
+                RectTransform mark = Box("Key", parent, Top, new Vector2(x, legendY - 9f), Vector2.one * (i < 3 ? 14f : 11f), keys[i].color).rectTransform;
                 mark.pivot = Center;
-                mark.GetComponent<Image>().sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+                if (i == 3) mark.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                if (i < 3) mark.GetComponent<Image>().sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
                 Text key = Label("Key Label", parent, Top, new Vector2(x + 76f, legendY), new Vector2(120f, 18f), 26, TextAnchor.MiddleLeft, plain, Art.Paper);
-                key.text = names[2 - i];
+                key.text = keys[i].name;
             }
 
             var area = new GameObject("Chart", typeof(RectTransform));
@@ -335,6 +341,8 @@ namespace Flickstep.EditorTools
             Place(chart.rectTransform, parent, Top, new Vector2(58f, -164f), new Vector2(610f, height));
             chart.raycastTarget = false;
             chart.gradeColors = GradeColors;
+            chart.headshotColor = HeadshotMark;
+            chart.bodyColor = BodyMark;
             chart.lineColor = new Color(0.75f, 0.82f, 0.9f);
             chart.otherLineColor = new Color(0.36f, 0.43f, 0.52f);
             chart.gridColor = new Color(0.16f, 0.21f, 0.29f);

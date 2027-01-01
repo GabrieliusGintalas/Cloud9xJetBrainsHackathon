@@ -55,7 +55,6 @@ MonoBehaviour:
   ghost: {fileID: 0}
   sounds: {fileID: 6412527099037245275}
   effects: {fileID: 9050003085370790299}
-  finishTarget: {fileID: 0}
 --- !u!114 &6412527099037245275
 MonoBehaviour:
   m_ObjectHideFlags: 0

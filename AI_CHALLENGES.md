@@ -49,6 +49,7 @@ A log of the prompts, the problems and the fixes. The code was written by Claude
 | 33 | "keep track of hits and headshots... record all shots, perfect, clean, hit, body hit, and headshot" | All six are saved with each run and shown on the result page and under the chart. Runs saved earlier are counted from their recording. |
 | 34 | "is the afk replay working?" | It played correctly, but after a finished run it took over two minutes to start, because each page had its own 60-second wait. It now takes 30 seconds from anywhere. A tiny mouse jitter could also keep it from starting, so that is ignored. |
 | 35 | Pasted an error: "The variable finishTarget of RunManager has not been assigned." | The saved link to the finish target broke when the AI rebuilt the prefabs while the scene was open in Unity. The game now finds the finish target itself when it starts, like it already did for enemies. The error was reproduced with the old scene first, and all tests pass with both the old and the new one. |
+| 36 | "the progression bar also needs to show body and headshots" | The run chart marks headshots with gold diamonds and body hits with purple squares. On the line itself the target dots covered them, because the two shots are so close together, so headshots moved above the line and body hits below it. |
 
 ## Challenges and fixes
 

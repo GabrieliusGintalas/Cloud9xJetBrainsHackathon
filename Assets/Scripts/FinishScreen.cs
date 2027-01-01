@@ -178,6 +178,8 @@ namespace Flickstep
             if (Current == Page.Leaderboard && selectedRun != null) run.Race(selectedRun);
         }
 
+        ChartRun OwnRun => new("YOU", run.Route, run.Counts, run.Last?.shots);
+
         /// <summary>Shows a saved run in the chart, next to the one just played.</summary>
         public void Select(int index)
         {
@@ -190,15 +192,16 @@ namespace Flickstep
             if (selectedRun != null) entry.CountFrom(selectedRun);
             race.interactable = selectedRun != null;
             raceLabel.text = $"RACE {entry.name}  {(player.UsingGamepad ? "[A]" : "[ENTER]")}";
+            var theirs = new ChartRun(entry.name, entry.route, entry.Counts, selectedRun?.shots);
             bool hasOwn = run.State == RunManager.RunState.Finished;
             if (!hasOwn || index == ownRank)
             {
                 compareTitle.text = entry.name;
-                compareChart.Show(entry.name, entry.route, entry.Counts);
+                compareChart.Show(theirs);
                 return;
             }
             compareTitle.text = $"YOU VS {entry.name}";
-            compareChart.Show("YOU", run.Route, run.Counts, entry.name, entry.route, entry.Counts);
+            compareChart.Show(OwnRun, theirs);
         }
 
         void ReadSelection()
@@ -306,7 +309,7 @@ namespace Flickstep
             perfect.text = counts.perfect.ToString();
             clean.text = counts.clean.ToString();
             hit.text = counts.hit.ToString();
-            resultChart.Show("YOU", run.Route, counts);
+            resultChart.Show(OwnRun);
             entryHelp.text = player.UsingGamepad
                 ? "D-PAD  PICK LETTERS      A  SAVE      B  SKIP"
                 : "ENTER  SAVE      ESC  SKIP";
@@ -326,7 +329,7 @@ namespace Flickstep
             PlayerController.SetCursorCaptured(false);
 
             compareTitle.text = hasOwn ? "YOUR RUN" : "NO RUNS YET";
-            compareChart.Show("YOU", run.Route, run.Counts);
+            compareChart.Show(OwnRun);
             // The most useful run to look at first is the fastest one that is not your own.
             // Further down, it is the next one to beat.
             selectedRun = null;

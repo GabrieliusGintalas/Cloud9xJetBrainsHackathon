@@ -21,7 +21,7 @@ A booth game has seconds to explain itself and a couple of minutes per player. F
 - **Race anyone.** Pick a run on the leaderboard and its ghost runs beside you.
 - **It draws a crowd by itself.** Leave it alone for 20 seconds and the best run plays back (30 seconds if a run or page was left open), framed like a camera recording. Touch anything to play.
 - **Never lost.** A small red arrow points to the next enemy when there is nothing to shoot in view.
-- **A chart of every run**: time across, progress up, one dot per target in the color of its grade.
+- **A chart of every run**: time across, progress up, one dot per target in the color of its grade. Headshots are marked above the line and body hits below it.
 - **Every shot is counted**: total shots, headshots, body hits, perfect, clean and hit. They are saved with the run and shown next to the chart.
 - **Big moments.** Make the top 10, the top 5 or the best time, and your rank rolls down from 100 and slams into place, with a bigger show for each.
 - **A top 100 leaderboard that shows how it was done.** Pick any saved run to lay it over your own and see where it was faster and how accurate it was.

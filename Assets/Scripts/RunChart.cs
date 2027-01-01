@@ -5,18 +5,59 @@ using UnityEngine.UI;
 
 namespace Flickstep
 {
+    /// <summary>One run as the chart shows it.</summary>
+    public class ChartRun
+    {
+        public string name = "";
+        public List<RoutePoint> route = new();
+        /// <summary>Headshots and body hits, in the order they happened.</summary>
+        public List<ShotSample> enemyHits = new();
+        public ShotCounts counts;
+
+        public ChartRun() { }
+
+        /// <param name="shots">Every shot of the run, or null if they were not kept.</param>
+        public ChartRun(string name, List<RoutePoint> route, ShotCounts counts, List<ShotSample> shots)
+        {
+            this.name = name;
+            this.route = route;
+            this.counts = counts;
+            if (shots != null) enemyHits = shots.FindAll(shot => shot.hit && shot.kind is HitKind.Head or HitKind.Body);
+        }
+
+        public float End => route.Count == 0 ? 0f : route[^1].time;
+        public string Summary => route.Count == 0 ? "" : $"{name}:  {counts}";
+
+        /// <summary>How far through the level the line is at a time, from 0 to 1.</summary>
+        public float ProgressAt(float time)
+        {
+            float fromTime = 0f, from = 0f;
+            foreach (RoutePoint point in route)
+            {
+                float to = Course.Progress(point.order);
+                if (time <= point.time) return Mathf.Lerp(from, to, Mathf.InverseLerp(fromTime, point.time, time));
+                fromTime = point.time;
+                from = to;
+            }
+            return from;
+        }
+    }
+
     /// <summary>
     /// Time across, progress through the level up. Every dot is a target hit, colored by its grade.
+    /// Diamonds above the line are headshots and squares below it are body hits.
     /// A second run can be laid underneath.
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public class RunChart : MaskableGraphic
     {
-        const float DotRadius = 7f, RingWidth = 2.5f, LineWidth = 3f, GridWidth = 1.5f;
+        const float DotRadius = 7f, MarkRadius = 6.5f, MarkOffset = 15f, RingWidth = 2.5f, LineWidth = 3f, GridWidth = 1.5f;
         const float HoverDistance = 26f;
+        const float OtherSize = 0.75f;
 
         [Tooltip("In the same order as ShotGrade.")]
         public Color[] gradeColors;
+        public Color headshotColor = Color.yellow, bodyColor = Color.magenta;
         public Color lineColor = Color.white, otherLineColor = Color.gray, gridColor = Color.gray, surfaceColor = Color.black;
         [Tooltip("One per section, bottom to top.")]
         public Text[] sectionLabels;
@@ -26,29 +67,25 @@ namespace Flickstep
         [Tooltip("Describes the dot under the mouse, or counts the shots.")]
         public Text readout;
 
-        List<RoutePoint> route = new(), other = new();
-        string routeName, otherName, summary;
+        ChartRun run = new(), other = new();
+        string summary;
         float maxTime = 1f, timeStep = 1f;
 
-        /// <param name="otherRoute">Null to show one run on its own.</param>
-        public void Show(string name, List<RoutePoint> points, ShotCounts counts, string nameOfOther = null, List<RoutePoint> otherRoute = null, ShotCounts otherCounts = default)
+        /// <param name="otherRun">Null to show one run on its own.</param>
+        public void Show(ChartRun shown, ChartRun otherRun = null)
         {
-            route = points ?? new List<RoutePoint>();
-            other = otherRoute ?? new List<RoutePoint>();
-            routeName = name;
-            otherName = nameOfOther;
-            summary = route.Count == 0 ? "" : $"{routeName}:  {counts}";
-            if (other.Count > 0) summary += $"\n{otherName}:  {otherCounts}";
+            run = shown;
+            other = otherRun ?? new ChartRun();
+            summary = run.Summary;
+            if (other.route.Count > 0) summary += "\n" + other.Summary;
             readout.text = summary;
 
-            float longest = Mathf.Max(EndOf(route), EndOf(other), 1f);
+            float longest = Mathf.Max(run.End, other.End, 1f);
             timeStep = StepFor(longest, timeLabels.Length - 1);
             maxTime = Mathf.Max(longest, timeStep);
             PlaceLabels();
             SetVerticesDirty();
         }
-
-        static float EndOf(List<RoutePoint> points) => points.Count == 0 ? 0f : points[^1].time;
 
         static float StepFor(float longest, int most)
         {
@@ -58,6 +95,13 @@ namespace Flickstep
         }
 
         Vector2 ToChart(RoutePoint point) => At(point.time, Course.Progress(Mathf.Min(point.order, Course.FinishOrder)));
+
+        /// <summary>Beside the line, because a target is often hit so soon after the headshot that its dot would cover the mark.</summary>
+        Vector2 ToChart(ChartRun from, ShotSample shot, float size)
+        {
+            Vector2 side = new Vector2(-1f, 1f).normalized * (MarkOffset * size);
+            return At(shot.time, from.ProgressAt(shot.time)) + (shot.kind == HitKind.Head ? side : -side);
+        }
 
         Vector2 At(float time, float progress)
         {
@@ -81,10 +125,10 @@ namespace Flickstep
                 timeLabels[i].rectTransform.localPosition = At(time, 0f) + Vector2.down * 10f;
             }
             // Two names are only needed when two runs share the chart.
-            lineName.gameObject.SetActive(other.Count > 0);
-            otherLineName.gameObject.SetActive(other.Count > 0);
-            lineName.text = routeName;
-            otherLineName.text = otherName;
+            lineName.gameObject.SetActive(other.route.Count > 0);
+            otherLineName.gameObject.SetActive(other.route.Count > 0);
+            lineName.text = run.name;
+            otherLineName.text = other.name;
         }
 
         void Update()
@@ -93,20 +137,24 @@ namespace Flickstep
             if (mouse == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(rectTransform, mouse.position.ReadValue(), canvas.worldCamera, out Vector2 at)) return;
             string found = null;
             float nearest = HoverDistance;
-            Find(other, otherName);
-            Find(route, routeName);
+            Find(other);
+            Find(run);
             readout.text = found ?? summary;
 
-            void Find(List<RoutePoint> points, string name)
+            void Find(ChartRun from)
             {
-                foreach (RoutePoint point in points)
-                {
-                    float distance = Vector2.Distance(at, ToChart(point));
-                    if (distance > nearest) continue;
-                    nearest = distance;
-                    string place = point.order >= Course.FinishOrder ? "FINISH" : Course.SectionOf(point.order);
-                    found = $"{name}:  {point.time:0.00}s   {point.grade.ToString().ToUpperInvariant()}   {place}";
-                }
+                foreach (ShotSample shot in from.enemyHits)
+                    Check(from, ToChart(from, shot, from == run ? 1f : OtherSize), shot.time, shot.kind == HitKind.Head ? "HEADSHOT" : "BODY HIT", shot.order);
+                foreach (RoutePoint point in from.route)
+                    Check(from, ToChart(point), point.time, point.grade.ToString().ToUpperInvariant(), point.order);
+            }
+
+            void Check(ChartRun from, Vector2 mark, float time, string what, int order)
+            {
+                float distance = Vector2.Distance(at, mark);
+                if (distance > nearest) return;
+                nearest = distance;
+                found = $"{from.name}:  {time:0.00}s   {what}   {(order >= Course.FinishOrder ? "FINISH" : Course.SectionOf(order))}";
             }
         }
 
@@ -115,20 +163,29 @@ namespace Flickstep
             mesh.Clear();
             foreach (var section in Course.Sections) Line(mesh, At(0f, Course.Progress(section.firstOrder)), At(maxTime, Course.Progress(section.firstOrder)), GridWidth, gridColor);
             Line(mesh, At(0f, 1f), At(maxTime, 1f), GridWidth, gridColor);
-            Draw(mesh, other, otherLineColor, 0.75f);
-            Draw(mesh, route, lineColor, 1f);
+            Draw(mesh, other, otherLineColor, OtherSize);
+            Draw(mesh, run, lineColor, 1f);
         }
 
-        void Draw(VertexHelper mesh, List<RoutePoint> points, Color line, float size)
+        void Draw(VertexHelper mesh, ChartRun shown, Color line, float size)
         {
             Vector2 from = At(0f, 0f);
-            foreach (RoutePoint point in points)
+            foreach (RoutePoint point in shown.route)
             {
                 Vector2 to = ToChart(point);
                 Line(mesh, from, to, LineWidth * size, line);
                 from = to;
             }
-            foreach (RoutePoint point in points)
+            foreach (ShotSample shot in shown.enemyHits)
+            {
+                bool head = shot.kind == HitKind.Head;
+                Vector2 at = ToChart(shown, shot, size);
+                // Four corners: standing on one for a headshot, lying flat for a body hit.
+                float turn = head ? 0f : Mathf.PI / 4f;
+                Dot(mesh, at, (MarkRadius + RingWidth) * size, 4, surfaceColor, turn);
+                Dot(mesh, at, MarkRadius * size, 4, head ? headshotColor : bodyColor, turn);
+            }
+            foreach (RoutePoint point in shown.route)
             {
                 float radius = DotRadius * size;
                 Dot(mesh, ToChart(point), radius + RingWidth, 16, surfaceColor);
@@ -148,12 +205,12 @@ namespace Flickstep
             mesh.AddTriangle(start, start + 2, start + 3);
         }
 
-        static void Dot(VertexHelper mesh, Vector2 center, float radius, int sides, Color color)
+        static void Dot(VertexHelper mesh, Vector2 center, float radius, int sides, Color color, float turn = 0f)
         {
             int start = mesh.currentVertCount;
             for (int i = 0; i < sides; i++)
             {
-                float angle = 2f * Mathf.PI * i / sides;
+                float angle = turn + 2f * Mathf.PI * i / sides;
                 mesh.AddVert(center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius, color, Vector4.zero);
             }
             for (int i = 2; i < sides; i++) mesh.AddTriangle(start, start + i, start + i - 1);

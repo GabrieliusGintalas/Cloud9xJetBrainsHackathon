@@ -253,6 +253,9 @@ namespace Flickstep.Tests
             LeaderboardEntry old = Leaderboard.Load().entries.Single();
             old.headshots = old.bodyHits = 0;
             old.CountFrom(RunRecord.LoadFor(old));
+            var chart = new ChartRun("OLD", old.route, old.Counts, RunRecord.LoadFor(old).shots);
+            Assert.AreEqual(counts.headshots + counts.bodyHits, chart.enemyHits.Count, "The chart must mark every headshot and body hit");
+            Assert.AreEqual(0.5f * Course.Progress(old.route[0].order), chart.ProgressAt(old.route[0].time / 2f), 0.001f, "Marks must follow the line");
             Assert.AreEqual(counts, old.Counts, "Runs saved before the counts are counted from their recording");
             var route = run.Route;
             yield return null;
@@ -415,7 +418,18 @@ namespace Flickstep.Tests
                 var route = enemies.Select(e => new RoutePoint
                     { time = time += pace * (0.7f + 0.6f * (float)random.NextDouble()), order = e.order, grade = (ShotGrade)random.Next(3) }).ToList();
                 route.Add(new RoutePoint { time = time += 1f, order = Course.FinishOrder, grade = ShotGrade.Clean });
-                return new LeaderboardEntry { name = name, time = time, shots = route.Count * 2 + 9, headshots = enemies.Length - 3, bodyHits = 6, route = route };
+                // A headshot before every target, and a body hit before every third.
+                var record = new RunRecord { name = name, time = time, samples = { new GhostSample() } };
+                for (int i = 0; i < enemies.Length; i++)
+                {
+                    float before = i == 0 ? 0f : route[i - 1].time;
+                    if (i % 3 == 0) record.shots.Add(new ShotSample { time = Mathf.Lerp(before, route[i].time, 0.25f), hit = true, kind = HitKind.Body, order = enemies[i].order });
+                    record.shots.Add(new ShotSample { time = Mathf.Lerp(before, route[i].time, 0.6f), hit = true, kind = HitKind.Head, order = enemies[i].order });
+                }
+                var entry = new LeaderboardEntry { name = name, id = name, time = time, shots = route.Count * 2 + 9, route = route };
+                entry.CountFrom(record);
+                record.SaveFor(entry);
+                return entry;
             }
         }
 
